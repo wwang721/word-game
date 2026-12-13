@@ -7,12 +7,12 @@
   <meta name="referrer" content="no-referrer">
   <title>字海捞谜 · 汉字推理桌游</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='54'%3E🐟%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=review1">
-  <script defer src="words.js"></script>
+  <link rel="stylesheet" href="style.css?v=draw1">
+  <script defer src="words.js?v=deck200"></script>
   <script defer src="game.js?v=score2"></script>
   <script defer src="network.js"></script>
   <script defer src="music.js?v=volume1"></script>
-  <script defer src="ui.js?v=review1"></script>
+  <script defer src="ui.js?v=draw1"></script>
 </head>
 <body>
   <audio id="soundtrack" loop playsinline preload="auto" src="./boat-song.m4a"></audio>
@@ -69,6 +69,7 @@
         <button class="btn" data-do="join"><svg><use href="#enter"/></svg>加入房间<svg><use href="#arrow"/></svg></button>
         <button class="local" data-do="local"><svg><use href="#phone"/></svg>同屏游玩</button>
       </div>
+      <footer class="credit">原版桌游《猜字解底》<span>·</span> 非官方改编</footer>
     </section>
     <section id="board" hidden></section>
   </main>

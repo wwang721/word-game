@@ -140,6 +140,32 @@ function lobby(v) {
     ${v.me===0?`<p class="hint">请保持房主页面在前台。两人即可开局。</p>${btn('开始游戏','start')}`:'<p>等待房主开始游戏</p>'}
   </div>`;
 }
+// 只在本人看到出题页时播放。过渡字仅用于展示，发牌结果由房主确定。
+function drawCard(form,mine) {
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const pool=WordDeck.map(row=>row[0]).filter(c=>c!==mine);
+  const letters=[];
+  for(let i=0;i<8;i++)letters.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  letters.push(mine);
+  const stage=document.createElement('div');
+  stage.className='draw-stage';
+  stage.setAttribute('role','status');
+  stage.innerHTML=`<h2>正在抽取隐字</h2>
+    <div class="draw-deck" aria-hidden="true">
+      <span class="tile card-back">${icon('fish')}</span>
+      <span class="tile card-back">${icon('fish')}</span>
+      <span class="tile draw-face"><span class="reel">${letters.map(c=>`<span>${esc(c)}</span>`).join('')}</span></span>
+    </div>`;
+  form.inert=true;
+  form.before(stage);
+  setTimeout(()=>{
+    if(!stage.isConnected)return;
+    stage.remove();
+    form.inert=false;
+    form.classList.add('dealt');
+    tone(695);
+  },1150);
+}
 function clues(v) {
   return `<form id="clue"><h2>你的隐字</h2>${tile(v.mine)}
     <p>补全两个词，让别人猜到「${v.mine}」<br><small>对方只看到两个提示字，看不到前后位置</small></p>
@@ -210,6 +236,8 @@ function display(v,force=false) {
   else if(done(v,v.me))body=`<div class="stack"><h2>已提交，等待其他玩家</h2>${roster(v,true)}<p class="hint">所有人提交后自动继续</p></div>`;
   else body=v.phase==='clue'?clues(v):guesses(v);
   board.innerHTML=`<div class="top"><span>${label}</span><span>${v.phase==='lobby'?'房间':local&&v.phase==='result'?'成绩单':name}</span><span id="status">${local?'同屏':'已连接'}</span></div>`+body;
+  const form=board.querySelector('#clue');
+  if(form)drawCard(form,v.mine);
   window.scrollTo(0,0);
 }
 function submitGuess(a) {

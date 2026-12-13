@@ -1,9 +1,13 @@
 const assert = require('node:assert/strict');
 const Game = require('../game.js');
 const deck = require('../words.js');
+assert.ok(deck.length >= 200);
 assert.equal(new Set(deck.map(row=>row[0])).size,deck.length);
 for (const row of deck) {
   const [base,...words] = row.split(' ');
+  assert.ok(Game.han.test(base),row);
+  assert.equal(words.length,12,row);
+  assert.ok(words.every(word=>word.length===2 && word.includes(base)),row);
   const chars = words.map(word=>word.replace(base,''));
   assert.equal(new Set(chars).size,12);
   assert.ok(chars.every(c=>Game.han.test(c)&&c!==base));
