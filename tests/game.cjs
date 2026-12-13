@@ -12,15 +12,25 @@ for (const row of deck) {
   assert.equal(new Set(chars).size,12);
   assert.ok(chars.every(c=>Game.han.test(c)&&c!==base));
 }
-for (const count of [2,3,4,5]) {
-  let s = Game.create('0',5);
+assert.throws(()=>Game.create('0',-1));
+for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],[6,Game.ENDLESS]]) {
+  const endless=rounds===Game.ENDLESS;
+  const limit=endless ? 2*deck.length+1 : rounds;
+  let s = Game.create('0',rounds);
   const play = (i,action,data={}) => {s=Game.move(s,i,action,{round:s.round,...data})};
   assert.throws(()=>play(0,'start'));
   for (let j=1;j<count;j++) play(-1,'join',{name:String(j)});
   assert.throws(()=>play(-1,'join',{name:'0'}));
+  if(count===6)assert.throws(()=>play(-1,'join',{name:'6'}),/房间已满/);
   assert.throws(()=>play(1,'start'));
-  for (let round=1;round<=5;round++) {
+  for (let round=1;round<=limit;round++) {
+    const previous=s.base;
     play(0,round===1?'start':'next');
+    assert.equal(s.round,round);
+    assert.notEqual(s.base,previous);
+    assert.equal(s.used.length,1+(round-1)%deck.length);
+    assert.equal(new Set(s.used).size,s.used.length);
+    if(round===1)assert.throws(()=>play(0,'finish'));
     const clue={pair:['甲_','_乙']};
     assert.throws(()=>play(0,'clue',{pair:['甲_','_甲']}));
     assert.throws(()=>play(0,'clue',{...clue,round:0}));
@@ -42,13 +52,27 @@ for (const count of [2,3,4,5]) {
       play(i,'guess',{a});
     }
     assert.equal(s.phase,'result');
+    assert.equal(Game.isFinal(Game.view(s,1)),!endless && round===limit);
     assert.deepEqual(Game.view(s,0).clues[0],clue.pair);
     for(const player of s.players)assert.equal(player.score,(2*(count-1)+3)*round);
+    if(round===deck.length)s=JSON.parse(JSON.stringify(s));
   }
-  assert.equal(new Set(s.used).size,5);
+  if(endless) {
+    assert.throws(()=>play(1,'finish'),/房主/);
+    const scores=s.players.map(p=>p.score);
+    play(0,'finish');
+    assert.ok(Game.isFinal(Game.view(s,5)));
+    assert.deepEqual(s.players.map(p=>p.score),scores);
+    assert.throws(()=>play(0,'finish'));
+  } else {
+    assert.throws(()=>play(0,'finish'));
+  }
   assert.throws(()=>play(0,'next'));
   play(0,'reset');
   assert.equal(s.phase,'lobby');
+  assert.equal(s.rounds,rounds);
+  assert.equal(s.round,0);
+  assert.ok(!Game.isFinal(s));
   assert.ok(s.players.every(p=>!p.score));
 }
 // 只有一人猜中对方隐字，双方各得一分。
@@ -59,4 +83,4 @@ for(const i of [0,1])duel=Game.move(duel,i,'clue',{round:1,pair:['甲_','_乙']}
 duel=Game.move(duel,0,'guess',{round:1,a:{1:Game.view(duel,1).mine,base:''}});
 duel=Game.move(duel,1,'guess',{round:1,a:{0:'',base:''}});
 assert.deepEqual(duel.gains,[1,1]);
-console.log('Deck, 2–5 player games and symmetric scoring passed.');
+console.log('Deck, 2–6 players, endless scoring, deck rollover and settlement passed.');

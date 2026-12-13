@@ -1,6 +1,9 @@
 // 同屏和局域网共用的规则。所有座次从 0 开始，0 号是房主。
 const Game = (() => {
   const deck = typeof module === 'undefined' ? WordDeck : require('./words.js');
+  const MAX_PLAYERS = 6;
+  const ENDLESS = 0; // 轮数通过 JSON 同步和保存，用 0 表示不限轮数。
+  const roundOptions = [1, 3, 5, ENDLESS];
   const han = /^[\u3400-\u4dbf\u4e00-\u9fff]$/u;
   function check(ok, message) {
     if (!ok) throw new Error(message);
@@ -10,7 +13,7 @@ const Game = (() => {
     return name.trim();
   }
   function create(name, rounds) {
-    check([1, 3, 5].includes(rounds), '轮数无效');
+    check(roundOptions.includes(rounds), '轮数无效');
     return { rounds, round: 0, phase: 'lobby', players: [{name: nameOf(name), score: 0}], used: [], rev: 1 };
   }
   function shuffle(items) {
@@ -21,11 +24,20 @@ const Game = (() => {
     return items;
   }
   function deal(s) {
-    const options = deck.filter(row => !s.used.includes(row[0]));
-    const [base, ...words] = shuffle(options)[0].split(' ');
+    // 每轮用过的底字只记到本副牌抽完。换牌时避开上一轮，分数和轮次照常累计。
+    const used = new Set(s.used);
+    let options = deck.filter(row => !used.has(row[0]));
+    if (!options.length) {
+      s.used = [];
+      options = deck.filter(row => row[0] !== s.base);
+    }
+    const [base, ...words] = options[Math.floor(Math.random() * options.length)].split(' ');
     s.used.push(base);
     Object.assign(s, {round: s.round + 1, phase: 'clue', base, clues: {}, guesses: {},
       words: shuffle(words).slice(0, Math.max(4, s.players.length))});
+  }
+  function isFinal(s) {
+    return s.rounds === ENDLESS ? !!s.finished : s.round >= s.rounds;
   }
   function charAt(s, i) { return s.words[i].replace(s.base, ''); }
   function score(s) {
@@ -46,7 +58,7 @@ const Game = (() => {
     const n = s.players.length;
     if (action === 'join') {
       check(s.phase === 'lobby', '游戏已经开始');
-      check(n < 5, '房间已满');
+      check(n < MAX_PLAYERS, '房间已满');
       const name = nameOf(data.name);
       check(!s.players.some(p => p.name === name), '这个昵称已经有人用了');
       s.players.push({name, score: 0});
@@ -62,8 +74,12 @@ const Game = (() => {
       if (action === 'start' || action === 'next') {
         check(i === 0, '请由房主操作');
         check(n >= 2, '至少需要两位玩家');
-        check(action === 'start' ? s.phase === 'lobby' : s.phase === 'result' && s.round < s.rounds, '当前不能发牌');
+        check(action === 'start' ? s.phase === 'lobby' : s.phase === 'result' && !isFinal(s), '当前不能发牌');
         deal(s);
+      } else if (action === 'finish') {
+        check(i === 0, '请由房主操作');
+        check(s.rounds === ENDLESS && s.phase === 'result' && !isFinal(s), '当前不能结算');
+        s.finished = true;
       } else if (action === 'clue') {
         check(s.phase === 'clue' && !s.clues[i], '不能重复提交');
         const {pair} = data;
@@ -102,11 +118,11 @@ const Game = (() => {
       out.extra = s.words.slice(players.length).map(w => w.replace(s.base, ''));
     }
     if (phase === 'result') {
-      const {clues, guesses, gains, base, words} = s;
-      Object.assign(out, {clues, guesses, gains, base, words});
+      const {clues, guesses, gains, base, words, finished} = s;
+      Object.assign(out, {clues, guesses, gains, base, words, finished});
     }
     return out;
   }
-  return {create, move, view, han};
+  return {create, move, view, han, MAX_PLAYERS, ENDLESS, roundOptions, isFinal};
 })();
 if (typeof module !== 'undefined') module.exports = Game;

@@ -6,7 +6,7 @@ const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 const btn = (label,action,cls='primary') => `<button class="btn ${cls}" ${action ? `type="button" data-do="${action}"` : 'type="submit"'}>${label}</button>`;
 const tile = (c, small=false) => `<span class="tile ${small?'small':''}">${esc(c)}</span>`;
 const avatar = i => `<span class="avatar a${i}">${+i+1}</span>`;
-const preset = ['小鱼','海星','贝壳','海鸥','浪花'];
+const preset = ['小鱼','海星','贝壳','海鸥','浪花','珊瑚'];
 const key = 'wordsea-v1';
 const read = () => {try{return JSON.parse(sessionStorage.getItem(key))}catch{return null}};
 function save(data) {try {if(data) sessionStorage.setItem(key,JSON.stringify(data)); else sessionStorage.removeItem(key)}catch{}}
@@ -47,10 +47,11 @@ function help() {
   <p>例如隐字和公共字是「灯、脑、影、话」，底字就是「电」，能组成电灯、电脑、电影、电话。</p>
   <h3>三 · 揭晓与计分</h3>
   <p>每猜对一个隐字，你和出题人各得 <b>1 分</b>。猜中底字得 <b>3 分</b>。猜错不扣分，可以留空。</p>
-  <p>按题库中的简体字判分，线索是否成词由大家在揭晓时核对。总分最高者获胜，同分并列。</p></div>${btn('明白了','cancel') }`);
+  <p>按题库中的简体字判分，线索是否成词由大家在揭晓时核对。总分最高者获胜，同分并列。</p>
+  <p><b>无限模式</b>每轮累加得分，题库用完自动重洗。想结束时，在任意一轮揭晓后点「结束并结算」。联机时由房主操作。</p></div>${btn('明白了','cancel') }`);
 }
 function choices(label,field,values,current,unit) {
-  return `<fieldset><legend>${label}</legend><div class="choices">${values.map(n=>`<label><input type="radio" name="${field}" value="${n}" ${current===n?'checked':''}><span>${n} ${unit}</span></label>`).join('')}</div></fieldset>`;
+  return `<fieldset><legend>${label}</legend><div class="choices">${values.map(n=>`<label><input type="radio" name="${field}" value="${n}" ${current===n?'checked':''}><span>${n===Game.ENDLESS?'无限':n+' '+unit}</span></label>`).join('')}</div></fieldset>`;
 }
 function names(count,old=[]) {
   return preset.slice(0,count).map((name,i)=>`<label>${avatar(i)}<input name="player" aria-label="玩家 ${i+1}" maxlength="10" placeholder="${name}" value="${esc(old[i]??'')}"></label>`).join('');
@@ -59,9 +60,9 @@ function setup(mode) {
   const offline=mode==='local',joining=mode==='join';
   show(offline?'同屏游玩':joining?'加入房间':'创建房间',`<form id="${mode}">
     ${offline?`<p class="hint">一台设备，轮流看牌。昵称留空可用默认名。</p>
-      ${choices('玩家人数','count',[2,3,4,5],2,'人')}<div class="names">${names(2)}</div>`:
+      ${choices('玩家人数','count',Array.from({length:Game.MAX_PLAYERS-1},(_,i)=>i+2),2,'人')}<div class="names">${names(2)}</div>`:
       `<label>你的昵称<input required name="player" maxlength="10" placeholder="输入昵称" autocomplete="nickname"></label>`}
-    ${joining?`<label>房间码<input name="code" placeholder="8 位字母或数字" autocapitalize="characters" autocomplete="off" required maxlength="12" value="${linkCode}"></label>`:choices('游戏轮数','rounds',[1,3,5],3,'轮')}
+    ${joining?`<label>房间码<input name="code" placeholder="8 位字母或数字" autocapitalize="characters" autocomplete="off" required maxlength="12" value="${linkCode}"></label>`:choices('游戏轮数','rounds',Game.roundOptions,3,'轮')}
     ${offline?'':'<p class="hint">每人用自己的设备加入，房主需保持页面打开。</p>'}
     ${btn(offline?'开始游戏':joining?'加入房间':'创建房间')}
   </form>`);
@@ -136,7 +137,7 @@ function lobby(v) {
   return `<div class="stack"><h2>等待好友上船</h2>
     <div><p class="hint">点击复制房间码</p><button class="room-code" data-do="copy">${code}${icon('copy')}</button>
     <div><button class="sub" data-do="invite">${icon('enter')}复制邀请链接</button></div></div>
-    <div><h3>已入座 ${v.players.length} / 5</h3>${roster(v)}</div>
+    <div><h3>已入座 ${v.players.length} / ${Game.MAX_PLAYERS}</h3>${roster(v)}</div>
     ${v.me===0?`<p class="hint">请保持房主页面在前台。两人即可开局。</p>${btn('开始游戏','start')}`:'<p>等待房主开始游戏</p>'}
   </div>`;
 }
@@ -192,7 +193,8 @@ function guesses(v) {
     ${btn('提交答案')}</form>`;
 }
 function result(v) {
-  const final=v.round===v.rounds;
+  const final=Game.isFinal(v);
+  const canLead=local||v.me===0;
   const top=Math.max(...v.players.map(p=>p.score));
   const winners=v.players.filter(p=>p.score===top);
   const win=winners.map(p=>esc(p.name)).join('、')+(winners.length>1?' 并列第一':' 获胜');
@@ -216,19 +218,22 @@ function result(v) {
         }).join('')}
       </article>`;
     }).join('')}</div></details>
-    ${local||v.me===0?btn(final?'再来一局':'下一轮',final?'again':'next'):'<p class="hint">等待房主继续</p>'}
+    ${canLead?btn(final?'再来一局':'下一轮',final?'again':'next'):'<p class="hint">等待房主继续</p>'}
+    ${canLead&&v.rounds===Game.ENDLESS&&!final?'<button data-do="finish" class="sub">结束并结算</button>':''}
     ${final?'<button data-do="leave" class="sub">返回首页</button>':''}</section>`;
 }
 function display(v,force=false) {
   view=v;
   SeaAudio.soften(v.phase==='clue'||v.phase==='guess');
-  const page=[v.phase,v.round,v.me,gate,done(v,v.me),v.phase==='lobby'||done(v,v.me)?v.rev:''].join('-');
+  const page=[v.phase,v.round,v.me,gate,done(v,v.me),v.finished,v.phase==='lobby'||done(v,v.me)?v.rev:''].join('-');
   if(page===lastPage&&!force)return; // 他人提交时保留输入框和输入法状态
   lastPage=page;pending=false;
   $('#home').hidden=$('#brand').hidden=true;board.hidden=$('#leave').hidden=false;
   document.body.className='play';board.className=v.phase==='guess'?'wide':'';
   const name=esc(v.players[v.me].name);
-  const label=v.phase==='lobby'?`${v.rounds} 轮游戏`:`第 ${v.round} / ${v.rounds} 轮`;
+  const label=v.rounds===Game.ENDLESS
+    ? (v.phase==='lobby'?'无限模式':`第 ${v.round} 轮 · 无限`)
+    : (v.phase==='lobby'?`${v.rounds} 轮游戏`:`第 ${v.round} / ${v.rounds} 轮`);
   let body;
   if(v.phase==='lobby')body=lobby(v);
   else if(v.phase==='result'){body=result(v);tone(800)}
@@ -302,6 +307,9 @@ document.addEventListener('click',async e=>{
     case 'swap':b.previousElementSibling.classList.toggle('reverse');break;
     case 'blank':submitGuess(draft);break;
     case 'start':case 'next':act(op);break;
+    case 'finish':
+      show('结束并结算？',`<p>按这 ${view.round} 轮的累计得分揭晓最终排名。</p>${btn('继续游戏','cancel')}${btn('确认结算','confirm-finish','')}`);break;
+    case 'confirm-finish':dialog.close();act('finish');break;
     case 'again':
       if(local){local=Game.move(Game.move(local,0,'reset'),0,'start',{round:0});localShow()}
       else act('reset');

@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#fff4d9">
+  <meta name="theme-color" media="(max-width: 760px), (max-height: 500px)" content="#186c71">
+  <meta name="theme-color" media="(min-width: 761px) and (min-height: 501px)" content="#fff4d9">
   <meta name="referrer" content="no-referrer">
   <title>字海捞谜 · 汉字推理桌游</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='54'%3E🐟%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=draw1">
+  <link rel="stylesheet" href="style.css?v=endless6">
   <script defer src="words.js?v=deck200"></script>
-  <script defer src="game.js?v=score2"></script>
+  <script defer src="game.js?v=endless6"></script>
   <script defer src="network.js"></script>
   <script defer src="music.js?v=volume1"></script>
-  <script defer src="ui.js?v=draw1"></script>
+  <script defer src="ui.js?v=endless6"></script>
 </head>
 <body>
   <audio id="soundtrack" loop playsinline preload="auto" src="./boat-song.m4a"></audio>
@@ -62,7 +63,7 @@
       <div class="heading">
         <h1><img src="title.svg" alt="字海捞谜"></h1>
         <p>猜出彼此的隐字，捞起共同的谜底</p>
-        <div class="meta"><svg><use href="#people"/></svg>2–5 人<span></span><svg><use href="#clock"/></svg>约 10 分钟</div>
+        <div class="meta"><svg><use href="#people"/></svg>2–6 人<span></span><svg><use href="#clock"/></svg>可选无限模式</div>
       </div>
       <div class="actions">
         <button class="btn primary" data-do="create"><svg><use href="#add"/></svg>创建房间<svg><use href="#arrow"/></svg></button>
