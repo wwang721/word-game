@@ -39,7 +39,7 @@ for (const count of [2,3,4,5]) {
     }
     assert.equal(s.phase,'result');
     assert.deepEqual(Game.view(s,0).clues[0],clue.pair);
-    for(const player of s.players)assert.equal(player.score,(3*(count-1)+5)*round);
+    for(const player of s.players)assert.equal(player.score,(2*(count-1)+5)*round);
   }
   assert.equal(new Set(s.used).size,5);
   assert.throws(()=>play(0,'next'));
@@ -47,4 +47,12 @@ for (const count of [2,3,4,5]) {
   assert.equal(s.phase,'lobby');
   assert.ok(s.players.every(p=>!p.score));
 }
-console.log('Deck and full games with 2–5 players passed.');
+// 只有一人猜中对方隐字，双方各得一分。
+let duel=Game.create('甲',1);
+duel=Game.move(duel,-1,'join',{name:'乙'});
+duel=Game.move(duel,0,'start',{round:0});
+for(const i of [0,1])duel=Game.move(duel,i,'clue',{round:1,pair:['甲_','_乙']});
+duel=Game.move(duel,0,'guess',{round:1,a:{1:Game.view(duel,1).mine,base:''},hook:''});
+duel=Game.move(duel,1,'guess',{round:1,a:{0:'',base:''},hook:''});
+assert.deepEqual(duel.gains,[1,1]);
+console.log('Deck, 2–5 player games and symmetric scoring passed.');

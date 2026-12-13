@@ -56,7 +56,8 @@ async function until(fn) {
   a.c.act('guess',{round:1,a:{1:mine,base:''},hook:'1'});
   b.c.act('guess',{round:1,a:{0:a.v.mine,base:''},hook:''});
   await until(()=>a.v.phase==='result'&&b.v.phase==='result');
-  assert.deepEqual(a.v.gains,[5,3]);
+  assert.deepEqual(a.v.gains,[4,2]);
+  assert.deepEqual(b.v.gains,a.v.gains);
   assert.deepEqual(b.v.guesses,a.v.guesses);
   console.log('two-client results match');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>all.forEach(c=>c.stop()));

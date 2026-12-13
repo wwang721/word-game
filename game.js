@@ -33,7 +33,7 @@ const Game = (() => {
     for (const [i, {a, hook}] of Object.entries(s.guesses)) {
       for (const [k, answer] of Object.entries(a)) {
         if (answer !== (k === 'base' ? s.base : charAt(s, k))) continue;
-        gains[i] += (k === 'base' ? 3 : 2) + (hook === k ? 2 : 0);
+        gains[i] += (k === 'base' ? 3 : 1) + (hook === k ? 2 : 0);
         if (k !== 'base') gains[k]++;
       }
     }
