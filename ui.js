@@ -177,9 +177,18 @@ function result(v) {
     <div><strong>本轮加分 · 累计得分</strong>${roster(v,false,true)}</div>
     <details><summary>查看所有人的线索和答案</summary><div class="review">
     ${v.players.map((p,i)=>{
-      const g=v.guesses[i];
-      return `<p><b>${esc(p.name)} · ${v.clues[i].map(w=>esc(w.replace('_',answer(i)))).join('、')}</b>
-      ${Object.entries(g.a).map(([k,a])=>`${k==='base'?'底字':esc(v.players[k].name)}　<span class="${a===answer(k)?'hit':'miss'}">${esc(a||'未填')}${a===answer(k)?' ✓':' → '+answer(k)}</span>`).join('<br>')}</p>`;
+      const hidden=answer(i);
+      return `<article>
+        <div class="review-player">${avatar(i)}<strong>${esc(p.name)}</strong>
+          <span class="review-word">隐字 ${tile(hidden,true)}</span>
+        </div>
+        <p>组词　<b>${v.clues[i].map(w=>esc(w.replace('_',hidden))).join('、')}</b></p>
+        ${Object.entries(v.guesses[i].a).map(([k,a])=>{
+          const correct=answer(k);
+          return `<div class="review-guess"><span>猜${k==='base'?'共同底字':esc(v.players[k].name)+'的隐字'}</span>
+            <span class="${a===correct?'hit':'miss'}">${esc(a||'未填')}${a===correct?' ✓':' → '+esc(correct)}</span></div>`;
+        }).join('')}
+      </article>`;
     }).join('')}</div></details>
     ${local||v.me===0?btn(final?'再来一局':'下一轮',final?'again':'next'):'<p class="hint">等待房主继续</p>'}
     ${final?'<button data-do="leave" class="sub">返回首页</button>':''}</section>`;

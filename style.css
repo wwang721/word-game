@@ -135,8 +135,14 @@ legend {margin-bottom:7px}
 details {text-align:left}
 summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
 .review {display:grid;gap:8px;margin:10px 0}
-.review p {padding:8px;background:#f4ecd4;border-radius:10px;font-size:14px;overflow-wrap:anywhere}
-.review b {color:var(--teal);display:block}
+.review article {padding:12px 14px;background:#f4ecd4;border-radius:14px;font-size:14px;overflow-wrap:anywhere}
+.review-player,.review-word,.review-guess {display:flex;align-items:center;gap:8px}
+.review-player strong {flex:1;font-size:17px}
+.review-word {white-space:nowrap;font-weight:700}
+.review p {margin:8px 0;padding-bottom:8px;border-bottom:1px dashed #b9b69e}
+.review b {color:var(--teal);font-size:16px}
+.review-guess {justify-content:space-between;padding-block:2px}
+.review-guess span:last-child {white-space:nowrap}
 .hit {color:#147465;font-weight:750}.miss {color:#bb422a}
 #toast {background:var(--ink);color:#fff9e6;box-shadow:0 3px 13px #1234;border:0;border-radius:14px;width:max-content;max-width:90%;padding:12px 21px;font-size:15px;text-align:center;position:fixed;inset:auto 0 6vh;margin:auto;pointer-events:none;display:none;z-index:9}
 #toast.visible {display:block}
