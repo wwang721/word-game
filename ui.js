@@ -24,7 +24,9 @@ function updateAudioButton() {
   $('#volume').setAttribute('aria-valuetext',volume+'%');
   $('#level').value=volume+'%';
 }
-$('#volume').addEventListener('input',e=>SeaAudio.setVolume(e.target.valueAsNumber));
+const changeVolume=e=>SeaAudio.setVolume(e.currentTarget.valueAsNumber);
+$('#volume').addEventListener('input',changeVolume);
+$('#volume').addEventListener('change',changeVolume);
 document.addEventListener('sea-audio',updateAudioButton);
 updateAudioButton();
 function tell(message) {

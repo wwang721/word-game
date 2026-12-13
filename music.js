@@ -19,8 +19,8 @@ const SeaAudio = (() => {
   const harmony = 'DFGADAGD GDBAGFAD BAGDBAEA DFGAGFAD'.replaceAll(' ','');
   const step = 60 / (76 * 3);
   const pref = 'wordsea-muted', volumePref = 'wordsea-volume';
-  let ctx, output, music, echo, timer, next, index=0, muted=false, quiet=false;
-  let level=60, mediaGain;
+  let ctx, output, music, timer, next, index=0, muted=false, quiet=false;
+  let level=60;
   try {
     muted = localStorage.getItem(pref)==='yes';
     const stored=Number(localStorage.getItem(volumePref));
@@ -67,103 +67,110 @@ const SeaAudio = (() => {
       index=(index+1)%(melody.length*6);
     }
   }
-  // 优先用系统媒体播放器。文件缺失、解码失败或加载超时则改用上面的合成器。
+  // 直接解码音轨，让配乐、备用合成器和音效都通过同一个总音量节点。
   const track=document.getElementById('soundtrack');
-  let nativePlaying=false, fallback=false, initiated=false, loading, attempt=0;
-  const playing=()=>!muted && !document.hidden &&
-    (fallback ? ctx?.state==='running' && !!timer : nativePlaying && !track.paused);
+  const AudioEngine=window.AudioContext||window.webkitAudioContext;
+  let source, loading=false, fallback=false, hiddenPage=false;
+  const active=()=>!muted && !hiddenPage && !document.hidden;
+  const playing=()=>active() && (AudioEngine ? ctx?.state==='running' : !track.paused);
   const notify=()=>document.dispatchEvent(new Event('sea-audio'));
-  function initEffects() {
-    if(ctx) {
-      if(ctx.state!=='running')ctx.resume().catch(()=>{});
+  const volumeGain=()=>active() ? (level/100)**2 : 0;
+  const musicGain=()=>fallback ? (quiet ? 1.8 : 3.15) : (quiet ? .6 : 1);
+
+  function applyVolume() {
+    if(!AudioEngine) {
+      try {track.volume=volumeGain()*musicGain()} catch {}
       return;
     }
-    try {
-      ctx=new (window.AudioContext||window.webkitAudioContext)();
-      output=ctx.createGain(); output.connect(ctx.destination);
-      music=ctx.createGain(); music.connect(output);
-      applyVolume();
-      echo=ctx.createDelay(); echo.delayTime.value=step*1.5;
-      const wet=ctx.createGain();wet.gain.value=.13;
-      music.connect(echo).connect(wet).connect(output);
-      next=ctx.currentTime+.04;
-      ctx.onstatechange=notify;
-      if(ctx.state!=='running')ctx.resume().catch(()=>{});
-    }catch{} // 即使设备不支持 Web Audio，仍可以播放音轨。
+    if(!ctx)return;
+    const now=ctx.currentTime;
+    output.gain.setTargetAtTime(volumeGain(),now,.012);
+    music.gain.setTargetAtTime(musicGain(),now,.15);
   }
   function synth() {
-    clearTimeout(loading);
-    fallback=true;
-    track.pause();
-    if(ctx && !timer) {
+    if(!fallback) {
+      fallback=true;
+      music.gain.cancelScheduledValues(ctx.currentTime);
+      music.gain.setValueAtTime(musicGain(),ctx.currentTime);
+      const echo=ctx.createDelay(), wet=ctx.createGain();
+      echo.delayTime.value=step*1.5;
+      wet.gain.value=.13;
+      music.connect(echo).connect(wet).connect(output);
+      next=ctx.currentTime+.04;
+    }
+    if(active() && !timer) {
       schedule();
       timer=setInterval(schedule,90);
     }
-    notify();
   }
-  function start(userGesture=false) {
-    if(muted || document.hidden)return;
-    if(userGesture) {
-      initiated=true;
-      initEffects();
+  async function loadRecording() {
+    if(location.protocol==='file:')return synth();
+    loading=true;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>{
+      controller.abort();
+      synth();
+    },4000);
+    try {
+      const response=await fetch(track.src,{signal:controller.signal});
+      if(!response.ok)throw Error('音轨加载失败');
+      const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+      if(fallback)return; // 解码超时后已经使用合成器，避免叠播。
+      source=ctx.createBufferSource();
+      source.buffer=buffer;
+      source.loop=true;
+      source.connect(music);
+      source.start();
+    }catch{
+      synth();
+    }finally{
+      clearTimeout(timeout);
+      loading=false;
+      notify();
     }
-    if(playing())return;
-    if(fallback || track.error) {
-      if(initiated)synth();
+  }
+  function start(unlock=true) {
+    if(!active())return;
+    if(!AudioEngine) {
+      applyVolume();
+      if(track.paused)track.play().catch(notify);
       return;
     }
-    const id=++attempt;
-    clearTimeout(loading);
-    // 启动播放必须直接发生在点击回调里，不能先等待网络加载。
-    const request=track.play();
-    if(initiated)loading=setTimeout(()=>{
-      if(id===attempt && !playing())synth();
-    },4000);
-    request?.catch(()=>{
-      if(id!==attempt || muted || document.hidden)return;
-      if(initiated)synth();
-      else notify();
-    });
-  }
-  track.addEventListener('playing',()=>{
-    if(fallback || muted || document.hidden) {track.pause();return}
-    clearTimeout(loading);
-    nativePlaying=true;
-    notify();
-  });
-  track.addEventListener('pause',()=>{nativePlaying=false;notify()});
-  track.addEventListener('error',()=>{
-    if(initiated && !muted && !document.hidden)synth();
-  });
-  function pause() {
-    attempt++;
-    clearTimeout(loading);
-    clearInterval(timer);timer=null;
-    nativePlaying=false;
-    track.pause();
-    ctx?.suspend().catch(()=>{});
-    notify();
-  }
-  function applyVolume() {
-    const gain=level/100;
-    const target=gain*(quiet ? .6 : 1);
-    if(!mediaGain) {
-      try {track.volume=target} catch {}
-      // 部分手机不允许直接调节媒体元素音量，改用 Web Audio 控制。
-      if(ctx && Math.abs(track.volume-target)>.001 && location.protocol!=='file:') {
-        try {
-          const node=ctx.createGain();
-          ctx.createMediaElementSource(track).connect(node).connect(output);
-          mediaGain=node;
-          track.volume=1;
-        } catch {}
-      }
+    if(!ctx) {
+      ctx=new AudioEngine();
+      output=ctx.createGain();
+      output.gain.value=volumeGain();
+      output.connect(ctx.destination);
+      music=ctx.createGain();
+      music.gain.value=musicGain();
+      music.connect(output);
+      ctx.onstatechange=notify;
     }
-    if(mediaGain)mediaGain.gain.setTargetAtTime(quiet ? .6 : 1,ctx.currentTime,.04);
-    if(output)output.gain.setTargetAtTime(gain,ctx.currentTime,.015);
-    if(music)music.gain.setTargetAtTime(quiet ? 1.8 : 3.15,ctx.currentTime,.22);
+    // 手势回调内立即唤醒音频，加载或拖动期间只创建一条循环音轨。
+    if(unlock && ctx.state!=='running')ctx.resume().catch(notify);
+    if(fallback)synth();
+    else if(!source && !loading)loadRecording();
+  }
+  if(!AudioEngine) {
+    track.addEventListener('playing',notify);
+    track.addEventListener('pause',notify);
+  }
+  function pause() {
+    clearInterval(timer);
+    timer=null;
+    if(ctx) {
+      output.gain.cancelScheduledValues(ctx.currentTime);
+      output.gain.setValueAtTime(0,ctx.currentTime);
+      // suspend 是异步的。若滑杆已经从 0 拉回，按最新状态重新唤醒。
+      ctx.suspend().then(()=>{
+        if(active() && ctx.state!=='running')return ctx.resume();
+      }).catch(notify);
+    }else track.pause();
+    notify();
   }
   function setVolume(value) {
+    if(!Number.isFinite(value))return;
+    value=Math.max(0,Math.min(100,Math.round(value)));
     muted=value===0;
     if(!muted)level=value;
     try {
@@ -173,7 +180,7 @@ const SeaAudio = (() => {
     if(muted)pause();
     else {
       applyVolume();
-      start(true);
+      start();
     }
     notify();
   }
@@ -182,7 +189,7 @@ const SeaAudio = (() => {
     setVolume(playing()?0:level);
   }
   function effect(hz) {
-    if(!ctx||muted||document.hidden)return;
+    if(!ctx||!active())return;
     voice(output,ctx.currentTime,hz,.15,.1,'sine',true);
   }
   function soften(value) {
@@ -190,19 +197,19 @@ const SeaAudio = (() => {
     applyVolume();
   }
   const unlock=e=>{
-    if(!e.target.closest?.('.sound-tools'))start(true);
+    if(!e.target.closest?.('.sound-tools'))start();
   };
   document.addEventListener('click',unlock,true);
   document.addEventListener('keydown',unlock,true);
+  document.getElementById('volume').addEventListener('pointerup',()=>start());
   function resume() {
-    if(muted||document.hidden)return;
-    if(ctx)ctx.resume().catch(()=>{});
-    start();
+    if(!active())return;
+    applyVolume();
+    start(!!ctx);
   }
   document.addEventListener('visibilitychange',()=>document.hidden ? pause() : resume());
-  window.addEventListener('pagehide',pause);
-  window.addEventListener('pageshow',resume);
-  soften(false);
+  window.addEventListener('pagehide',()=>{hiddenPage=true;pause()});
+  window.addEventListener('pageshow',()=>{hiddenPage=false;resume()});
   return {toggle,setVolume,effect,soften,get volume(){return muted?0:level},
     get muted(){return muted},get playing(){return !!playing()}};
 })();
