@@ -7,14 +7,15 @@
   <meta name="referrer" content="no-referrer">
   <title>字海捞谜 · 汉字推理桌游</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='54'%3E🐟%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=audio2">
   <script defer src="words.js"></script>
   <script defer src="game.js"></script>
   <script defer src="network.js"></script>
-  <script defer src="music.js"></script>
-  <script defer src="ui.js"></script>
+  <script defer src="music.js?v=audio2"></script>
+  <script defer src="ui.js?v=audio2"></script>
 </head>
 <body>
+  <audio id="soundtrack" loop playsinline preload="auto" src="./boat-song.m4a"></audio>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="fish" viewBox="0 0 52 42">
       <path d="M2 30c7 0 7-5 14-5s7 5 14 5 9-5 19-5M9 38c7 0 9-5 15-4s10 6 20 1" stroke-width="3"/>
@@ -24,6 +25,7 @@
       <path d="M44 11l5-2m-6 8 3 1" stroke-width="2.7"/>
     </symbol>
     <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.8 2.4Q12 12 12 14m0 3v.1"/></symbol>
+    <symbol id="song" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="18" cy="16" rx="3" ry="2.6"/></symbol>
     <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
     <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m0-6-6 6"/></symbol>
     <symbol id="add" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke-width="2.7"/></symbol>
@@ -48,7 +50,7 @@
     <div id="brand"><svg class="logo"><use href="#fish"/></svg>汉字推理桌游</div>
     <button hidden id="leave" data-do="leave"><svg><use href="#close"/></svg>退出</button>
     <div class="tools">
-      <button id="audio" data-do="audio" aria-label="静音" aria-pressed="false"><svg><use href="#sound"/></svg></button>
+      <button id="audio" data-do="audio" aria-label="播放音乐"><svg><use href="#song"/></svg>播放音乐</button>
       <button data-do="help"><svg><use href="#help"/></svg>玩法说明</button>
     </div>
   </header>

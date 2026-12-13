@@ -13,12 +13,14 @@ function save(data) {try {if(data) sessionStorage.setItem(key,JSON.stringify(dat
 let conn, local, view, gate, pending, lastPage, notifyTimer, trying=0, linkCode='';
 const tone = (hz=520) => SeaAudio.effect(hz);
 function updateAudioButton() {
-  const button=$('#audio'), muted=SeaAudio.muted;
-  button.innerHTML=icon(muted?'mute':'sound');
-  button.title=muted?'打开音乐和音效':'静音';
+  const button=$('#audio'), {muted,playing}=SeaAudio;
+  const label=playing?'静音':muted?'已静音':'播放音乐';
+  button.innerHTML=icon(playing?'sound':muted?'mute':'song')+label;
+  button.title=playing?'关闭音乐和音效':'播放音乐和音效';
   button.setAttribute('aria-label',button.title);
-  button.setAttribute('aria-pressed',String(muted));
+  button.classList.toggle('muted',muted);
 }
+document.addEventListener('sea-audio',updateAudioButton);
 updateAudioButton();
 function tell(message) {
   const el=$('#toast');
@@ -247,7 +249,7 @@ document.addEventListener('click',async e=>{
   if(op!=='audio')tone(410);
   switch(op) {
     case 'audio':
-      SeaAudio.toggle();updateAudioButton();break;
+      SeaAudio.toggle();break;
     case 'help':help();break;
     case 'cancel':cancel();break;
     case 'create':case 'join':case 'local':setup(op);break;

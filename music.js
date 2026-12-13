@@ -62,52 +62,111 @@ const SeaAudio = (() => {
       index=(index+1)%(melody.length*6);
     }
   }
-  function start() {
-    if(muted||document.hidden)return;
-    try {
-      if(!ctx) {
-        ctx=new (window.AudioContext||window.webkitAudioContext)();
-        output=ctx.createGain(); output.connect(ctx.destination);
-        music=ctx.createGain(); music.gain.value=quiet ? .35 : .64; music.connect(output);
-        echo=ctx.createDelay();echo.delayTime.value=step*1.5;
-        const wet=ctx.createGain();wet.gain.value=.13;
-        music.connect(echo).connect(wet).connect(output);
-        next=ctx.currentTime+.04;
-      }
+  // 优先用系统媒体播放器。文件缺失、解码失败或加载超时则改用上面的合成器。
+  const track=document.getElementById('soundtrack');
+  let nativePlaying=false, fallback=false, initiated=false, loading, attempt=0;
+  const playing=()=>!muted && !document.hidden &&
+    (fallback ? ctx?.state==='running' && !!timer : nativePlaying && !track.paused);
+  const notify=()=>document.dispatchEvent(new Event('sea-audio'));
+  function initEffects() {
+    if(ctx) {
       if(ctx.state!=='running')ctx.resume().catch(()=>{});
-      if(!timer) {
-        output.gain.setTargetAtTime(1,ctx.currentTime,.015);
-        schedule();timer=setInterval(schedule,90);
-      }
-    }catch{} // 浏览器不支持音频时，仍能正常游戏。
+      return;
+    }
+    try {
+      ctx=new (window.AudioContext||window.webkitAudioContext)();
+      output=ctx.createGain(); output.connect(ctx.destination);
+      music=ctx.createGain(); music.gain.value=quiet ? 1.1 : 1.9; music.connect(output);
+      echo=ctx.createDelay(); echo.delayTime.value=step*1.5;
+      const wet=ctx.createGain();wet.gain.value=.13;
+      music.connect(echo).connect(wet).connect(output);
+      next=ctx.currentTime+.04;
+      ctx.onstatechange=notify;
+      if(ctx.state!=='running')ctx.resume().catch(()=>{});
+    }catch{} // 即使设备不支持 Web Audio，仍可以播放音轨。
   }
+  function synth() {
+    clearTimeout(loading);
+    fallback=true;
+    track.pause();
+    if(ctx && !timer) {
+      schedule();
+      timer=setInterval(schedule,90);
+    }
+    notify();
+  }
+  function start(userGesture=false) {
+    if(muted || document.hidden)return;
+    if(userGesture) {
+      initiated=true;
+      initEffects();
+    }
+    if(playing())return;
+    if(fallback || track.error) {
+      if(initiated)synth();
+      return;
+    }
+    const id=++attempt;
+    clearTimeout(loading);
+    // 启动播放必须直接发生在点击回调里，不能先等待网络加载。
+    const request=track.play();
+    if(initiated)loading=setTimeout(()=>{
+      if(id===attempt && !playing())synth();
+    },4000);
+    request?.catch(()=>{
+      if(id!==attempt || muted || document.hidden)return;
+      if(initiated)synth();
+      else notify();
+    });
+  }
+  track.addEventListener('playing',()=>{
+    if(fallback || muted || document.hidden) {track.pause();return}
+    clearTimeout(loading);
+    nativePlaying=true;
+    notify();
+  });
+  track.addEventListener('pause',()=>{nativePlaying=false;notify()});
+  track.addEventListener('error',()=>{
+    if(initiated && !muted && !document.hidden)synth();
+  });
   function pause() {
+    attempt++;
+    clearTimeout(loading);
     clearInterval(timer);timer=null;
-    if(!ctx)return;
-    output.gain.setTargetAtTime(0,ctx.currentTime,.006);
-    ctx.suspend().catch(()=>{});
+    nativePlaying=false;
+    track.pause();
+    ctx?.suspend().catch(()=>{});
+    notify();
   }
   function toggle() {
-    muted=!muted;
+    // 尚未出声时，第一下始终是播放，不能误存为静音。
+    muted=!!playing();
     try {localStorage.setItem(pref,muted?'yes':'no')}catch{}
-    if(muted)pause();else start();
+    if(muted)pause();else start(true);
+    notify();
   }
   function effect(hz) {
     if(!ctx||muted||document.hidden)return;
-    voice(output,ctx.currentTime,hz,.15,.043,'sine',true);
+    voice(output,ctx.currentTime,hz,.15,.06,'sine',true);
   }
   function soften(value) {
     quiet=value;
-    if(music)music.gain.setTargetAtTime(quiet ? .35 : .64,ctx.currentTime,.22);
+    track.volume=quiet ? .35 : .58;
+    if(music)music.gain.setTargetAtTime(quiet ? 1.1 : 1.9,ctx.currentTime,.22);
   }
-  // 第一次交互时解锁手机浏览器音频。点静音键本身不会触发前奏。
-  const unlock=e=>{if(!e.target.closest?.('[data-do="audio"]'))start()};
+  const unlock=e=>{
+    if(!e.target.closest?.('[data-do="audio"]'))start(true);
+  };
   document.addEventListener('click',unlock,true);
   document.addEventListener('keydown',unlock,true);
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)pause();else if(ctx)start();
-  });
+  function resume() {
+    if(muted||document.hidden)return;
+    if(ctx)ctx.resume().catch(()=>{});
+    start();
+  }
+  document.addEventListener('visibilitychange',()=>document.hidden ? pause() : resume());
   window.addEventListener('pagehide',pause);
-  window.addEventListener('pageshow',()=>{if(ctx)start()});
-  return {toggle,effect,soften,get muted(){return muted}};
+  window.addEventListener('pageshow',resume);
+  soften(false);
+  return {toggle,effect,soften,get muted(){return muted},get playing(){return !!playing()}};
 })();

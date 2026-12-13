@@ -21,8 +21,8 @@ header {position:relative;z-index:1;margin:auto;max-width:1740px;display:flex;al
 .logo {width:45px;height:40px}
 .tools {gap:20px}
 header button {height:44px;padding:0 4px}
-#audio {width:44px;border-radius:50%;border:var(--edge);background:#fff9e699}
-#audio[aria-pressed="true"] {color:#a6371e;background:#ffddc2}
+#audio {font-size:15px;padding:0 14px;border-radius:30px;white-space:nowrap;border:var(--edge);background:#fff9e699}
+#audio.muted {color:#a6371e;background:#ffddc2}
 #audio svg {width:22px;height:22px}
 .tools button:last-child,#leave {padding:0 16px;background:#fff9e699;border:var(--edge);border-radius:30px;font-size:15px}
 header button:hover,.local:hover {color:#b63c22}
@@ -148,7 +148,7 @@ summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
  body {min-height:max(100svh,715px)}
  header {padding:15px 5vw 0}
  .tools {gap:9px}
- #audio {width:38px;height:38px}
+ #audio {padding:0 10px;height:38px;font-size:14px}
  .tools button:last-child,#leave {font-size:14px;height:38px;padding-inline:12px}
  #brand {font-size:13px;letter-spacing:1px;gap:7px}
  .logo {width:35px}
@@ -190,4 +190,15 @@ summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
   .guess {padding-block:6px}
   .guesses {gap:5px}
   #guess .btn {min-height:48px}
+}
+
+@media(max-width:405px) {
+ #brand {font-size:0;gap:0}
+ header {padding-inline:4vw}
+ #audio,.tools button:last-child,#leave {padding-inline:9px;gap:4px}
+ .tools {gap:6px}
+}
+@media(max-width:350px) {
+ #audio,.tools button:last-child,#leave {padding-inline:7px;font-size:13px}
+ #audio svg {width:17px}
 }
