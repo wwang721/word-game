@@ -11,6 +11,7 @@
   <script defer src="words.js"></script>
   <script defer src="game.js"></script>
   <script defer src="network.js"></script>
+  <script defer src="music.js"></script>
   <script defer src="ui.js"></script>
 </head>
 <body>
@@ -47,7 +48,7 @@
     <div id="brand"><svg class="logo"><use href="#fish"/></svg>汉字推理桌游</div>
     <button hidden id="leave" data-do="leave"><svg><use href="#close"/></svg>退出</button>
     <div class="tools">
-      <button id="audio" data-do="audio" aria-label="关闭音效"><svg><use href="#sound"/></svg></button>
+      <button id="audio" data-do="audio" aria-label="静音" aria-pressed="false"><svg><use href="#sound"/></svg></button>
       <button data-do="help"><svg><use href="#help"/></svg>玩法说明</button>
     </div>
   </header>

@@ -21,7 +21,9 @@ header {position:relative;z-index:1;margin:auto;max-width:1740px;display:flex;al
 .logo {width:45px;height:40px}
 .tools {gap:20px}
 header button {height:44px;padding:0 4px}
-#audio {width:44px}
+#audio {width:44px;border-radius:50%;border:var(--edge);background:#fff9e699}
+#audio[aria-pressed="true"] {color:#a6371e;background:#ffddc2}
+#audio svg {width:22px;height:22px}
 .tools button:last-child,#leave {padding:0 16px;background:#fff9e699;border:var(--edge);border-radius:30px;font-size:15px}
 header button:hover,.local:hover {color:#b63c22}
 .scenery,.scenery:after {pointer-events:none;position:absolute;inset:0;overflow:hidden;z-index:-1}
@@ -145,7 +147,8 @@ summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
  :root {--width:min(103vw,53svh,555px);--line:58%}
  body {min-height:max(100svh,715px)}
  header {padding:15px 5vw 0}
- .tools {gap:5px}
+ .tools {gap:9px}
+ #audio {width:38px;height:38px}
  .tools button:last-child,#leave {font-size:14px;height:38px;padding-inline:12px}
  #brand {font-size:13px;letter-spacing:1px;gap:7px}
  .logo {width:35px}

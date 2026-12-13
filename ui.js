@@ -10,19 +10,16 @@ const preset = ['小鱼','海星','贝壳','海鸥','浪花'];
 const key = 'wordsea-v1';
 const read = () => {try{return JSON.parse(sessionStorage.getItem(key))}catch{return null}};
 function save(data) {try {if(data) sessionStorage.setItem(key,JSON.stringify(data)); else sessionStorage.removeItem(key)}catch{}}
-let conn, local, view, gate, pending, lastPage, notifyTimer, audio, sound=true, trying=0, linkCode='';
-function tone(note=520) {
-  if (!sound) return;
-  try {
-    audio ||= new AudioContext();
-    if (audio.state === 'suspended') audio.resume();
-    const osc=audio.createOscillator(),vol=audio.createGain(),now=audio.currentTime;
-    osc.type='sine'; osc.frequency.value=note;
-    osc.frequency.exponentialRampToValueAtTime(note*1.4,now+.09);
-    vol.gain.setValueAtTime(.065,now); vol.gain.exponentialRampToValueAtTime(.001,now+.145);
-    osc.connect(vol).connect(audio.destination); osc.start(); osc.stop(now+.15);
-  } catch {}
+let conn, local, view, gate, pending, lastPage, notifyTimer, trying=0, linkCode='';
+const tone = (hz=520) => SeaAudio.effect(hz);
+function updateAudioButton() {
+  const button=$('#audio'), muted=SeaAudio.muted;
+  button.innerHTML=icon(muted?'mute':'sound');
+  button.title=muted?'打开音乐和音效':'静音';
+  button.setAttribute('aria-label',button.title);
+  button.setAttribute('aria-pressed',String(muted));
 }
+updateAudioButton();
 function tell(message) {
   const el=$('#toast');
   el.textContent=message; el.className='visible'; el.showPopover?.();
@@ -63,6 +60,7 @@ function setup(mode) {
   </form>`);
 }
 function home(message) {
+  SeaAudio.soften(false);
   trying++; conn?.stop();conn=null;local=view=lastPage=pending=null;save(null);
   dialog.close(); board.replaceChildren();board.hidden=true;$('#leave').hidden=true;
   $('#brand').hidden=false;$('#home').hidden=false;document.body.className='';
@@ -176,6 +174,7 @@ function result(v) {
 }
 function display(v,force=false) {
   view=v;
+  SeaAudio.soften(v.phase==='clue'||v.phase==='guess');
   const page=[v.phase,v.round,v.me,gate,done(v,v.me),v.phase==='lobby'||done(v,v.me)?v.rev:''].join('-');
   if(page===lastPage&&!force)return; // 他人提交时保留输入框和输入法状态
   lastPage=page;pending=false;
@@ -248,7 +247,7 @@ document.addEventListener('click',async e=>{
   if(op!=='audio')tone(410);
   switch(op) {
     case 'audio':
-      sound=!sound;b.innerHTML=icon(sound?'sound':'mute');b.setAttribute('aria-label',sound?'关闭音效':'打开音效');tone();break;
+      SeaAudio.toggle();updateAudioButton();break;
     case 'help':help();break;
     case 'cancel':cancel();break;
     case 'create':case 'join':case 'local':setup(op);break;
