@@ -18,9 +18,14 @@ const SeaAudio = (() => {
   };
   const harmony = 'DFGADAGD GDBAGFAD BAGDBAEA DFGAGFAD'.replaceAll(' ','');
   const step = 60 / (76 * 3);
-  const pref = 'wordsea-muted';
+  const pref = 'wordsea-muted', volumePref = 'wordsea-volume';
   let ctx, output, music, echo, timer, next, index=0, muted=false, quiet=false;
-  try { muted = localStorage.getItem(pref)==='yes' } catch {}
+  let level=60, mediaGain;
+  try {
+    muted = localStorage.getItem(pref)==='yes';
+    const stored=Number(localStorage.getItem(volumePref));
+    if(Number.isInteger(stored) && stored>0 && stored<=100)level=stored;
+  } catch {}
 
   function voice(bus, time, hz, duration, level, type='sine', slide=false) {
     const osc=ctx.createOscillator(), env=ctx.createGain();
@@ -76,7 +81,8 @@ const SeaAudio = (() => {
     try {
       ctx=new (window.AudioContext||window.webkitAudioContext)();
       output=ctx.createGain(); output.connect(ctx.destination);
-      music=ctx.createGain(); music.gain.value=quiet ? 1.1 : 1.9; music.connect(output);
+      music=ctx.createGain(); music.connect(output);
+      applyVolume();
       echo=ctx.createDelay(); echo.delayTime.value=step*1.5;
       const wet=ctx.createGain();wet.gain.value=.13;
       music.connect(echo).connect(wet).connect(output);
@@ -138,24 +144,53 @@ const SeaAudio = (() => {
     ctx?.suspend().catch(()=>{});
     notify();
   }
-  function toggle() {
-    // 尚未出声时，第一下始终是播放，不能误存为静音。
-    muted=!!playing();
-    try {localStorage.setItem(pref,muted?'yes':'no')}catch{}
-    if(muted)pause();else start(true);
+  function applyVolume() {
+    const gain=level/100;
+    const target=gain*(quiet ? .6 : 1);
+    if(!mediaGain) {
+      try {track.volume=target} catch {}
+      // 部分手机不允许直接调节媒体元素音量，改用 Web Audio 控制。
+      if(ctx && Math.abs(track.volume-target)>.001 && location.protocol!=='file:') {
+        try {
+          const node=ctx.createGain();
+          ctx.createMediaElementSource(track).connect(node).connect(output);
+          mediaGain=node;
+          track.volume=1;
+        } catch {}
+      }
+    }
+    if(mediaGain)mediaGain.gain.setTargetAtTime(quiet ? .6 : 1,ctx.currentTime,.04);
+    if(output)output.gain.setTargetAtTime(gain,ctx.currentTime,.015);
+    if(music)music.gain.setTargetAtTime(quiet ? 1.8 : 3.15,ctx.currentTime,.22);
+  }
+  function setVolume(value) {
+    muted=value===0;
+    if(!muted)level=value;
+    try {
+      localStorage.setItem(pref,muted?'yes':'no');
+      localStorage.setItem(volumePref,String(level));
+    } catch {}
+    if(muted)pause();
+    else {
+      applyVolume();
+      start(true);
+    }
     notify();
+  }
+  function toggle() {
+    // 静音时保留上一次非零音量，再按一下恢复。
+    setVolume(playing()?0:level);
   }
   function effect(hz) {
     if(!ctx||muted||document.hidden)return;
-    voice(output,ctx.currentTime,hz,.15,.06,'sine',true);
+    voice(output,ctx.currentTime,hz,.15,.1,'sine',true);
   }
   function soften(value) {
     quiet=value;
-    track.volume=quiet ? .35 : .58;
-    if(music)music.gain.setTargetAtTime(quiet ? 1.1 : 1.9,ctx.currentTime,.22);
+    applyVolume();
   }
   const unlock=e=>{
-    if(!e.target.closest?.('[data-do="audio"]'))start(true);
+    if(!e.target.closest?.('.sound-tools'))start(true);
   };
   document.addEventListener('click',unlock,true);
   document.addEventListener('keydown',unlock,true);
@@ -168,5 +203,6 @@ const SeaAudio = (() => {
   window.addEventListener('pagehide',pause);
   window.addEventListener('pageshow',resume);
   soften(false);
-  return {toggle,effect,soften,get muted(){return muted},get playing(){return !!playing()}};
+  return {toggle,setVolume,effect,soften,get volume(){return muted?0:level},
+    get muted(){return muted},get playing(){return !!playing()}};
 })();

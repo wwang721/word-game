@@ -95,6 +95,8 @@ const Game = (() => {
       out.done = Object.keys(phase === 'clue' ? s.clues : s.guesses);
     }
     if (phase === 'guess') {
+      // 完整组词只随本人视图发送，保留提交时的字序。
+      out.myWords = s.clues[me].map(word => word.replace('_', out.mine));
       // 猜字时去掉词内位置，再按字排序，避免填写顺序暗示前后。
       out.clues = Object.fromEntries(Object.entries(s.clues).map(([id, pair]) =>
         [id, pair.map(word => word.replace('_', '')).sort()]));

@@ -45,6 +45,10 @@ async function until(fn) {
   console.log('guest reconnected');
   for (const p of [a,b]) p.c.act('clue',{round:1,pair:['甲_','_乙']});
   await until(()=>b.v.phase==='guess'&&a.v.phase==='guess');
+  for (const p of [a,b]) {
+    assert.deepEqual(p.v.myWords,['甲'+p.v.mine,p.v.mine+'乙']);
+    assert.deepEqual(p.v.clues[1-p.v.me],['乙','甲']);
+  }
   a.c.stop(); a.v=null;
   await open(a,{saved:a.save});
   await until(()=>a.v?.phase==='guess');

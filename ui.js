@@ -13,13 +13,18 @@ function save(data) {try {if(data) sessionStorage.setItem(key,JSON.stringify(dat
 let conn, local, view, gate, pending, lastPage, notifyTimer, trying=0, linkCode='';
 const tone = (hz=520) => SeaAudio.effect(hz);
 function updateAudioButton() {
-  const button=$('#audio'), {muted,playing}=SeaAudio;
+  const button=$('#audio'), {muted,playing,volume}=SeaAudio;
   const label=playing?'静音':muted?'已静音':'播放音乐';
-  button.innerHTML=icon(playing?'sound':muted?'mute':'song')+label;
+  button.innerHTML=icon(playing?'sound':muted?'mute':'song')+'<span>'+label+'</span>';
   button.title=playing?'关闭音乐和音效':'播放音乐和音效';
   button.setAttribute('aria-label',button.title);
   button.classList.toggle('muted',muted);
+  button.classList.toggle('ready',!playing&&!muted);
+  $('#volume').value=volume;
+  $('#volume').setAttribute('aria-valuetext',volume+'%');
+  $('#level').value=volume+'%';
 }
+$('#volume').addEventListener('input',e=>SeaAudio.setVolume(e.target.valueAsNumber));
 document.addEventListener('sea-audio',updateAudioButton);
 updateAudioButton();
 function tell(message) {
@@ -143,12 +148,18 @@ function clues(v) {
       <button type="button" class="swap" data-do="swap">${icon('swap')}换位</button></div>`).join('')}
     ${btn('提交线索')}</form>`;
 }
+function myClues(v) {
+  const hints=v.clues[v.me].map(c=>esc(c.replace('_',''))).join('、');
+  const words=v.myWords?.map(esc).join('、');
+  return `<div class="my-clues">${words?`<span>我组的词 <b>${words}</b></span>`:''}<span>别人看到 <b>${hints}</b></span></div>`;
+}
 function guesses(v) {
   const row=(k,content)=>`<div class="guess ${k==='base'?'base':''}">${content}
     <input name="${k}" placeholder="？" aria-label="${k==='base'?'底字':'玩家 '+(+k+1)+' 的隐字'}" autocomplete="off">
     <button type="button" class="hook" data-do="hook" data-target="${k}" aria-pressed="false" aria-label="为此答案使用金钩">${icon('hook')}</button></div>`;
   return `<form id="guess"><h2>谁藏着什么字？</h2>
     <div class="note">你的隐字 ${tile(v.mine,true)}${v.extra.length?'　公共字 '+v.extra.map(c=>tile(c,true)).join(''):''}</div>
+    ${myClues(v)}
     <div class="guesses">${v.players.map((p,i)=>i===v.me?'':row(i,`<b class="who">${esc(p.name)}</b>
       <span class="pair">${v.clues[i].map(w=>`<span>${esc(w.replace('_',''))}</span>`).join('')}</span>`)).join('')}
     ${row('base','<div class="who"><b>共同底字</b><br><small>能与所有隐字和公共字组词</small></div>')}</div>

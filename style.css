@@ -21,7 +21,10 @@ header {position:relative;z-index:1;margin:auto;max-width:1740px;display:flex;al
 .logo {width:45px;height:40px}
 .tools {gap:20px}
 header button {height:44px;padding:0 4px}
-#audio {font-size:15px;padding:0 14px;border-radius:30px;white-space:nowrap;border:var(--edge);background:#fff9e699}
+.sound-tools {display:flex;align-items:center;border:var(--edge);border-radius:30px;background:#fff9e6;white-space:nowrap;padding-right:12px}
+#audio {font-size:15px;height:40px;padding:0 12px;border-radius:30px}
+#volume {width:112px;height:34px;padding:0;margin:0 0 0 4px;border:0;background:transparent;accent-color:var(--teal);cursor:pointer}
+#level {width:3.3em;font-size:13px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 #audio.muted {color:#a6371e;background:#ffddc2}
 #audio svg {width:22px;height:22px}
 .tools button:last-child,#leave {padding:0 16px;background:#fff9e699;border:var(--edge);border-radius:30px;font-size:15px}
@@ -118,7 +121,7 @@ legend {margin-bottom:7px}
 .swap {margin-left:8px;height:44px;color:var(--teal);font-size:14px}
 .guess {display:flex;gap:8px;align-items:center;background:#f4ecd4;padding:10px 12px;border-radius:14px}
 .guess .who {text-align:left;flex:1;overflow-wrap:anywhere;line-height:1.3}
-.guess .pair {display:flex;gap:12px;font-size:20px;font-weight:750}
+.guess .pair {display:flex;gap:12px;margin-inline-end:clamp(12px,4vw,22px);font-size:20px;font-weight:750}
 .guess input {font-size:23px;width:48px;height:48px}
 .hook {width:41px;height:41px;border-radius:100%;background:var(--light);border:1.6px solid var(--ink);flex-shrink:0}
 .hook[aria-pressed=true] {background:#ffc644;box-shadow:0 2px var(--ink)}
@@ -126,6 +129,9 @@ legend {margin-bottom:7px}
 .guesses {display:grid;gap:8px}
 .note {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px}
 .note svg {color:#a66c0b}
+.my-clues {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--muted)}
+.my-clues span {white-space:nowrap}
+.my-clues b {color:var(--teal);font-size:16px;margin-left:2px}
 .reveal {display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
 .reveal span {background:#f6e7c5;padding:5px 10px;border-radius:8px;font-size:19px;font-weight:bold}
 .reveal b {color:#b43c20}
@@ -148,7 +154,10 @@ summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
  body {min-height:max(100svh,715px)}
  header {padding:15px 5vw 0}
  .tools {gap:9px}
- #audio {padding:0 10px;height:38px;font-size:14px}
+ #audio {padding:0 10px;height:34px;font-size:14px}
+ #volume {width:clamp(72px,22vw,96px);margin-left:1px}
+ #level {font-size:12px}
+ .sound-tools {padding-right:9px}
  .tools button:last-child,#leave {font-size:14px;height:38px;padding-inline:12px}
  #brand {font-size:13px;letter-spacing:1px;gap:7px}
  .logo {width:35px}
@@ -192,13 +201,26 @@ summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
   #guess .btn {min-height:48px}
 }
 
-@media(max-width:405px) {
+@media(max-width:560px) {
  #brand {font-size:0;gap:0}
  header {padding-inline:4vw}
  #audio,.tools button:last-child,#leave {padding-inline:9px;gap:4px}
  .tools {gap:6px}
+ #audio:not(.ready) span {display:none}
+}
+@media(max-width:440px) {
+ .tools [data-do="help"] span {display:none}
+ .tools button:last-child {width:39px;padding:0}
+}
+@media(max-width:380px) {
+ #audio.ready ~ #level {display:none}
+ .my-clues {gap:4px 10px;font-size:13px}
+ .my-clues b {font-size:15px}
 }
 @media(max-width:350px) {
  #audio,.tools button:last-child,#leave {padding-inline:7px;font-size:13px}
  #audio svg {width:17px}
+ #guess .note {font-size:14px;gap:5px}
+ #guess .tile.small {font-size:20px}
+ #guess .hint {font-size:13px}
 }

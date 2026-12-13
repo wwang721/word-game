@@ -29,6 +29,7 @@ for (const count of [2,3,4,5]) {
     }
     for (let i=0;i<count;i++) {
       const v=Game.view(s,i);
+      assert.deepEqual(v.myWords,['甲'+v.mine,v.mine+'乙']);
       assert.equal(v.extra.length,Math.max(0,4-count));
       for (const pair of Object.values(v.clues)) assert.deepEqual(pair,['乙','甲']);
       assert.ok(!v.guesses&&!v.base&&!v.words);
