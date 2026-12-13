@@ -3,7 +3,7 @@
   --teal:#146e70; --gold:#ffd275; --muted:#556b65; --edge:2px solid var(--ink);
   --line:min(74svh,100% - 156px); --width:min(57vw,94svh,980px);
   --screen:100vh; --bottom:env(safe-area-inset-bottom,0px); --deep:#186c71;
-  color:var(--ink); background:var(--deep);
+  color:var(--ink); background:var(--paper);
   font:16px/1.55 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
   -webkit-text-size-adjust:100%;
 }
@@ -35,6 +35,10 @@ header button {height:44px;padding:0 4px}
 header button:hover,.local:hover {color:#b63c22}
 .scenery,.scenery:after {pointer-events:none;position:absolute;inset:0;overflow:hidden;z-index:-1}
 .scenery {background:radial-gradient(ellipse at 53% 32%,#fff9e8 0%,transparent 73%),linear-gradient(var(--paper) 90%,var(--deep) 90%)}
+/* Safari 顶部沿用纸色，只有底部安全区延续海水色。 */
+@media (max-width:760px),(max-height:500px) {
+  .scenery::before {content:"";position:fixed;inset:auto 0 0;height:max(6px,var(--bottom));background:var(--deep);z-index:1}
+}
 .scenery:after {content:"";z-index:1;opacity:.095;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='158' height='158'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.71' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.85' d='M0 0h158v158H0z'/%3E%3C/svg%3E");mix-blend-mode:multiply}
 .islands {position:absolute;width:100%;height:12%;top:calc(var(--line) - 8%);background:#aad4c6;clip-path:polygon(0 27%,3% 39%,5% 35%,10% 67%,12% 62%,14% 73%,15% 58%,23% 87%,35% 99%,63% 96%,73% 79%,90% 59%,92% 45%,96% 49%,100% 17%,100% 100%,0 100%);opacity:.72}
 .boat {background:url(fishing.svg) no-repeat center/contain;position:absolute;width:var(--width);aspect-ratio:740/570;left:calc(50% - var(--width)*.11);top:calc(var(--line) - var(--width)*.598);animation:bob 5s ease-in-out infinite}
