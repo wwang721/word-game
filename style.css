@@ -17,7 +17,7 @@ body {min-height:max(var(--screen),650px);position:relative;isolation:isolate}
 button,input {font:inherit;color:inherit;min-width:0}
 button {background:none;padding:0;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.42em;font-weight:700;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:disabled {cursor:default;opacity:.5}
-button:focus-visible,input:focus-visible {outline:3px solid #119a9e;outline-offset:4px}
+button:focus-visible,input:focus-visible,a:focus-visible {outline:3px solid #119a9e;outline-offset:4px}
 svg {width:1.36em;height:1.36em;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
 header {position:relative;z-index:1;margin:auto;max-width:1740px;display:flex;align-items:center;justify-content:space-between;padding:clamp(20px,3.8vh,50px) 5.1vw 0;line-height:1.2}
 #brand,.tools {display:flex;align-items:center}
@@ -32,7 +32,7 @@ header button {height:44px;padding:0 4px}
 #audio.muted {color:#a6371e;background:#ffddc2}
 #audio svg {width:22px;height:22px}
 .tools button:last-child,#leave {padding:0 16px;background:#fff9e699;border:var(--edge);border-radius:30px;font-size:15px}
-header button:hover,.local:hover {color:#b63c22}
+header button:hover {color:#b63c22}
 .scenery,.scenery:after {pointer-events:none;position:absolute;inset:0;overflow:hidden;z-index:-1}
 .scenery {background:radial-gradient(ellipse at 53% 32%,#fff9e8 0%,transparent 73%),linear-gradient(var(--paper) 90%,var(--deep) 90%)}
 /* Safari 顶部沿用纸色，只有底部安全区延续海水色。 */
@@ -64,7 +64,12 @@ h1 img {display:block;width:100%}
 .primary {background:var(--red);color:white;text-shadow:0 1px 0 #962e1c}
 .actions .btn {justify-content:space-between;height:clamp(58px,7.5vh,82px);font-size:clamp(19px,1.54vw,26px);border-radius:18px}
 .actions .btn svg:last-child {width:1.08em}
-.local {font-size:16px;letter-spacing:.055em;height:42px;gap:6px}
+.home-extras {display:flex;justify-content:center;gap:clamp(8px,1.5vw,16px);width:100%}
+.local,.sponsor {display:inline-flex;align-items:center;justify-content:center;flex:1;max-width:146px;height:42px;gap:5px;border:var(--edge);border-radius:24px;background:var(--light);color:var(--ink);font-size:15px;font-weight:700;text-decoration:none;white-space:nowrap}
+.sponsor {background:var(--gold)}
+.sponsor svg {fill:var(--red)}
+.home-extras > :hover {color:#a6371e}
+.home-extras > :active {transform:translateY(2px)}
 @media (hover:hover) {.btn:not(:disabled):hover {transform:translateY(-2px);box-shadow:0 6px 0 var(--ink)}}
 .btn:not(:disabled):active {transform:translateY(3px);box-shadow:0 1px var(--ink)}
 /* Dialogs and game table */
@@ -217,7 +222,6 @@ summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
  .actions {position:static;transform:none;width:min(81vw,385px);gap:15px}
  .credit {position:static;font-size:12px}
  .actions .btn {font-size:19px;height:58px}
- .local,.local:hover {color:#fff9e7;text-shadow:0 1px 2px #143d3d}
  .play .scenery {--line:85%}
  #board,dialog {padding:25px 18px;border-radius:21px}
  h2 {font-size:23px}
@@ -237,7 +241,7 @@ summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
 }
 @media(max-height:555px) and (orientation:portrait) {
  :root {--line:calc(var(--usable)*.55)}
- .local {height:34px}
+ .local,.sponsor {height:34px}
 }
 /* 手机横屏时分两栏，为底部署名单独留出一行。 */
 @media(min-width:500px) and (max-height:500px) and (orientation:landscape) {
@@ -252,7 +256,7 @@ summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
  .meta {justify-content:center;font-size:13px;white-space:nowrap;margin-inline:-12px}
  .actions {gap:7px;width:min(235px,100%)}
  .actions .btn {font-size:16px;min-height:42px;height:42px;border-radius:12px}
- .local,.local:hover {color:var(--ink);background:var(--light);border:var(--edge);border-radius:20px;padding:0 14px;text-shadow:none;height:34px}
+ .local,.sponsor {height:34px;font-size:14px}
  .credit {position:absolute;inset:auto 0 calc(7px + var(--bottom));font-size:12px}
  .boat {left:74%;margin-left:calc(var(--width)*-.5);top:calc(var(--line) - var(--width)*.54)}
  .drift {display:none}
