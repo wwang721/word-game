@@ -53,10 +53,10 @@ async function until(fn) {
   await open(a,{saved:a.save});
   await until(()=>a.v?.phase==='guess');
   console.log('host reconnected');
-  a.c.act('guess',{round:1,a:{1:mine,base:''},hook:'1'});
-  b.c.act('guess',{round:1,a:{0:a.v.mine,base:''},hook:''});
+  a.c.act('guess',{round:1,a:{1:mine,base:''}});
+  b.c.act('guess',{round:1,a:{0:a.v.mine,base:''}});
   await until(()=>a.v.phase==='result'&&b.v.phase==='result');
-  assert.deepEqual(a.v.gains,[4,2]);
+  assert.deepEqual(a.v.gains,[2,2]);
   assert.deepEqual(b.v.gains,a.v.gains);
   assert.deepEqual(b.v.guesses,a.v.guesses);
   console.log('two-client results match');

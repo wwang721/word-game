@@ -30,10 +30,10 @@ const Game = (() => {
   function charAt(s, i) { return s.words[i].replace(s.base, ''); }
   function score(s) {
     const gains = s.players.map(() => 0);
-    for (const [i, {a, hook}] of Object.entries(s.guesses)) {
+    for (const [i, {a}] of Object.entries(s.guesses)) {
       for (const [k, answer] of Object.entries(a)) {
         if (answer !== (k === 'base' ? s.base : charAt(s, k))) continue;
-        gains[i] += (k === 'base' ? 3 : 1) + (hook === k ? 2 : 0);
+        gains[i] += k === 'base' ? 3 : 1;
         if (k !== 'base') gains[k]++;
       }
     }
@@ -75,12 +75,11 @@ const Game = (() => {
         if (Object.keys(s.clues).length === n) s.phase = 'guess';
       } else if (action === 'guess') {
         check(s.phase === 'guess' && !s.guesses[i], '不能重复提交');
-        const {a, hook} = data;
+        const {a} = data;
         const keys = [...Object.keys(s.players).filter(k => +k !== i), 'base'];
         check(a && !Array.isArray(a) && Object.keys(a).length === n && keys.every(k =>
           typeof a[k] === 'string' && (a[k] === '' || han.test(a[k]))), '每个答案只填一个汉字，可以留空');
-        check(hook === '' || (keys.includes(hook) && a[hook]), '请把金钩放在已填写的答案上');
-        s.guesses[i] = {a, hook};
+        s.guesses[i] = {a};
         if (Object.keys(s.guesses).length === n) score(s);
       } else throw new Error('无效操作');
     }

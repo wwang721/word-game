@@ -35,11 +35,11 @@ for (const count of [2,3,4,5]) {
       assert.ok(!v.guesses&&!v.base&&!v.words);
       const a={base:s.base};
       for(let j=0;j<count;j++) if(i!==j)a[j]=Game.view(s,j).mine;
-      play(i,'guess',{a,hook:'base'});
+      play(i,'guess',{a});
     }
     assert.equal(s.phase,'result');
     assert.deepEqual(Game.view(s,0).clues[0],clue.pair);
-    for(const player of s.players)assert.equal(player.score,(2*(count-1)+5)*round);
+    for(const player of s.players)assert.equal(player.score,(2*(count-1)+3)*round);
   }
   assert.equal(new Set(s.used).size,5);
   assert.throws(()=>play(0,'next'));
@@ -52,7 +52,7 @@ let duel=Game.create('甲',1);
 duel=Game.move(duel,-1,'join',{name:'乙'});
 duel=Game.move(duel,0,'start',{round:0});
 for(const i of [0,1])duel=Game.move(duel,i,'clue',{round:1,pair:['甲_','_乙']});
-duel=Game.move(duel,0,'guess',{round:1,a:{1:Game.view(duel,1).mine,base:''},hook:''});
-duel=Game.move(duel,1,'guess',{round:1,a:{0:'',base:''},hook:''});
+duel=Game.move(duel,0,'guess',{round:1,a:{1:Game.view(duel,1).mine,base:''}});
+duel=Game.move(duel,1,'guess',{round:1,a:{0:'',base:''}});
 assert.deepEqual(duel.gains,[1,1]);
 console.log('Deck, 2–5 player games and symmetric scoring passed.');

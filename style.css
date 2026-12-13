@@ -123,12 +123,9 @@ legend {margin-bottom:7px}
 .guess .who {text-align:left;flex:1;overflow-wrap:anywhere;line-height:1.3}
 .guess .pair {display:flex;gap:12px;margin-inline-end:clamp(12px,4vw,22px);font-size:20px;font-weight:750}
 .guess input {font-size:23px;width:48px;height:48px}
-.hook {width:41px;height:41px;border-radius:100%;background:var(--light);border:1.6px solid var(--ink);flex-shrink:0}
-.hook[aria-pressed=true] {background:#ffc644;box-shadow:0 2px var(--ink)}
 .base {background:#cbe9dc}
 .guesses {display:grid;gap:8px}
 .note {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px}
-.note svg {color:#a66c0b}
 .my-clues {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--muted)}
 .my-clues span {white-space:nowrap}
 .my-clues b {color:var(--teal);font-size:16px;margin-left:2px}
@@ -178,7 +175,6 @@ summary {font-weight:bold;color:var(--teal);cursor:pointer;padding:6px 0}
  .guess .pair {font-size:18px;gap:7px}
  .guess .who {font-size:14px}
  .guess input {width:42px;height:46px}
- .hook {width:37px;height:37px}
  .top {font-size:13px;margin-bottom:17px}
  .line {padding:8px 10px}
 }

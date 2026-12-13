@@ -45,8 +45,8 @@ function help() {
   <h3>二 · 猜隐字，找底字</h3>
   <p>看其他人的线索，猜出他们的隐字。所有隐字都能分别和<b>同一个底字</b>组词，顺序不限。人数少时会补充公共字。</p>
   <p>例如隐字和公共字是「灯、脑、影、话」，底字就是「电」，能组成电灯、电脑、电影、电话。</p>
-  <h3>三 · 抛出金钩</h3>
-  <p>每猜对一个隐字，你和出题人各得 <b>1 分</b>。猜中底字得 <b>3 分</b>。每轮可点一次金钩，选中的答案猜对再得 <b>2 分</b>。猜错不扣分，可以留空。</p>
+  <h3>三 · 揭晓与计分</h3>
+  <p>每猜对一个隐字，你和出题人各得 <b>1 分</b>。猜中底字得 <b>3 分</b>。猜错不扣分，可以留空。</p>
   <p>按题库中的简体字判分，线索是否成词由大家在揭晓时核对。总分最高者获胜，同分并列。</p></div>${btn('明白了','cancel') }`);
 }
 function choices(label,field,values,current,unit) {
@@ -155,15 +155,14 @@ function myClues(v) {
 }
 function guesses(v) {
   const row=(k,content)=>`<div class="guess ${k==='base'?'base':''}">${content}
-    <input name="${k}" placeholder="？" aria-label="${k==='base'?'底字':'玩家 '+(+k+1)+' 的隐字'}" autocomplete="off">
-    <button type="button" class="hook" data-do="hook" data-target="${k}" aria-pressed="false" aria-label="为此答案使用金钩">${icon('hook')}</button></div>`;
+    <input name="${k}" placeholder="？" aria-label="${k==='base'?'底字':'玩家 '+(+k+1)+' 的隐字'}" autocomplete="off"></div>`;
   return `<form id="guess"><h2>谁藏着什么字？</h2>
     <div class="note">你的隐字 ${tile(v.mine,true)}${v.extra.length?'　公共字 '+v.extra.map(c=>tile(c,true)).join(''):''}</div>
     ${myClues(v)}
     <div class="guesses">${v.players.map((p,i)=>i===v.me?'':row(i,`<b class="who">${esc(p.name)}</b>
       <span class="pair">${v.clues[i].map(w=>`<span>${esc(w.replace('_',''))}</span>`).join('')}</span>`)).join('')}
     ${row('base','<div class="who"><b>共同底字</b><br><small>能与所有隐字和公共字组词</small></div>')}</div>
-    <div class="hint">每格填一个汉字，可以留空<br>点 ${icon('hook')} 选一个有把握的答案，猜对再加 2 分</div>
+    <div class="hint">每格填一个汉字，可以留空</div>
     ${btn('提交答案')}</form>`;
 }
 function result(v) {
@@ -180,7 +179,7 @@ function result(v) {
     ${v.players.map((p,i)=>{
       const g=v.guesses[i];
       return `<p><b>${esc(p.name)} · ${v.clues[i].map(w=>esc(w.replace('_',answer(i)))).join('、')}</b>
-      ${Object.entries(g.a).map(([k,a])=>`${k==='base'?'底字':esc(v.players[k].name)}　<span class="${a===answer(k)?'hit':'miss'}">${esc(a||'未填')}${a===answer(k)?' ✓':' → '+answer(k)}${g.hook===k?'（金钩）':''}</span>`).join('<br>')}</p>`;
+      ${Object.entries(g.a).map(([k,a])=>`${k==='base'?'底字':esc(v.players[k].name)}　<span class="${a===answer(k)?'hit':'miss'}">${esc(a||'未填')}${a===answer(k)?' ✓':' → '+answer(k)}</span>`).join('<br>')}</p>`;
     }).join('')}</div></details>
     ${local||v.me===0?btn(final?'再来一局':'下一轮',final?'again':'next'):'<p class="hint">等待房主继续</p>'}
     ${final?'<button data-do="leave" class="sub">返回首页</button>':''}</section>`;
@@ -204,8 +203,8 @@ function display(v,force=false) {
   board.innerHTML=`<div class="top"><span>${label}</span><span>${v.phase==='lobby'?'房间':local&&v.phase==='result'?'成绩单':name}</span><span id="status">${local?'同屏':'已连接'}</span></div>`+body;
   window.scrollTo(0,0);
 }
-function submitGuess(a,hook) {
-  dialog.close();act('guess',{a,hook});
+function submitGuess(a) {
+  dialog.close();act('guess',{a});
 }
 let draft;
 document.addEventListener('submit',async event=>{
@@ -239,13 +238,11 @@ document.addEventListener('submit',async event=>{
       }
       case 'guess': {
         const a=Object.fromEntries([...values].map(([k,v])=>[k,v.trim()]));
-        const hook=$('.hook[aria-pressed="true"]')?.dataset.target||'';
         if(Object.values(a).some(c=>c&&!Game.han.test(c)))return tell('每个答案只填一个汉字');
-        if(hook&&!a[hook])return tell('金钩选中的答案还没填');
         if(Object.values(a).includes('')) {
-          draft={a,hook};
+          draft=a;
           show('还有空白答案',`<p>留空的题目将不得分。</p>${btn('继续填写','cancel')}${btn('确认提交','blank','')}`);
-        }else submitGuess(a,hook);
+        }else submitGuess(a);
       }
     }
   }catch(e){error(e.message)}
@@ -266,12 +263,7 @@ document.addEventListener('click',async e=>{
     case 'create':case 'join':case 'local':setup(op);break;
     case 'reveal':gate=false;display(view);break;
     case 'swap':b.previousElementSibling.classList.toggle('reverse');break;
-    case 'hook':{
-      const on=b.getAttribute('aria-pressed')==='true';
-      document.querySelectorAll('.hook').forEach(el=>el.setAttribute('aria-pressed','false'));
-      b.setAttribute('aria-pressed',String(!on));break;
-    }
-    case 'blank':submitGuess(draft.a,draft.hook);break;
+    case 'blank':submitGuess(draft);break;
     case 'start':case 'next':act(op);break;
     case 'again':
       if(local){local=Game.move(Game.move(local,0,'reset'),0,'start',{round:0});localShow()}
