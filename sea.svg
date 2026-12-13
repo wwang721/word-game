@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 330" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+  <pattern id="swirls" width="58" height="30" patternUnits="userSpaceOnUse">
+   <path stroke="#99d5b9" stroke-width="1.5" opacity=".32" d="M0 30Q30-18 58 30M6 30Q30-9 52 30M12 30Q30 1 46 30M18 30Q30 11 40 30M24 30Q30 21 34 30M-29 15Q0-33 29 15Q58-33 87 15M-23 15Q0-24 23 15M35 15Q58-24 81 15M-17 15Q0-14 17 15M41 15Q58-14 75 15M-11 15Q0-4 11 15M47 15Q58-4 69 15M-5 15Q0 6 5 15M53 15Q58 6 63 15"/>
+  </pattern>
+  <g id="peak" stroke-width="3" stroke="#236465">
+   <path fill="#50b8ab" d="M0 69Q50 78 101 37Q164-15 185 38Q154 20 151 54Q156 82 227 75"/>
+   <path fill="#fff8de" d="M63 61Q82 48 101 37Q109 11 130 19Q156-6 166 14Q186 12 185 38Q154 20 151 54Q160 77 182 71Q198 60 207 74Q196 99 160 83Q120 72 133 36Q120 32 112 51Q96 43 84 64Z"/>
+   <path d="M74 76Q111 67 118 53M107 77l11-8M182 17q12-12 12-20 0-13-12-11-11 3 0 31Z" stroke="#fff8de" fill="#fff8de"/>
+   <circle cx="199" cy="21" r="5" fill="#fff8de" stroke="none"/>
+  </g>
+  <g id="ripple" stroke-width="3" stroke="#fff7d9"><path d="M0 0q19-12 43 0t43 0M97-2l10-1M44 13q8 3 19 0"/></g>
+ </defs>
+ <path fill="#b2ddd0" stroke="#306e6d" stroke-width="2.6" d="M-3 41Q70 20 138 46T266 49T437 52T610 38T754 47T895 33T1062 51T1227 42T1364 47T1477 30T1610 29V331H-3Z"/>
+ <path fill="#63c7b6" stroke="#22595a" stroke-width="3" d="M-3 69Q84 29 181 67T383 77T604 84T809 69T947 68T1059 67T1236 63T1431 60T1603 59V330H-3Z"/>
+ <use xlink:href="#peak" transform="translate(1130 20) scale(-.88 .81)"/>
+ <use xlink:href="#peak" transform="translate(1420 11) scale(.9 .9)"/>
+ <use xlink:href="#ripple" x="783" y="86"/>
+ <use xlink:href="#ripple" x="450" y="79"/>
+ <use xlink:href="#ripple" x="1254" y="76"/>
+ <use xlink:href="#ripple" x="103" y="67"/>
+ <path d="M-5 96Q61 72 150 107T352 108T556 116T785 121T1008 114T1216 110T1416 113T1610 91V331H-5Z" stroke="#1a5255" stroke-width="3.2" fill="#299c97"/>
+ <use xlink:href="#peak" transform="translate(-60 21) scale(1.32 1.24)"/>
+ <path d="M-5 141Q92 104 196 142T422 144T657 165T910 152T1156 147T1361 144T1604 125V335H-5Z" stroke="#164d50" stroke-width="3" fill="#1e8383"/>
+ <path d="M-5 170Q92 114 196 154T422 156T657 177T910 164T1156 159T1361 156T1604 137V335H-5Z" fill="url(#swirls)"/>
+ <g opacity=".82">
+  <use xlink:href="#ripple" x="111" y="145"/>
+  <use xlink:href="#ripple" x="653" y="151"/>
+  <use xlink:href="#ripple" x="998" y="135"/>
+  <use xlink:href="#ripple" x="1380" y="144"/>
+  <use xlink:href="#ripple" x="401" y="183"/>
+ </g>
+ <path d="M-5 227Q123 162 251 223T499 227T745 233T961 235T1200 230T1430 216T1610 194V335H-5Z" fill="#186c71" stroke="#184e52" stroke-width="3"/>
+ <path d="M-5 227Q123 162 251 223T499 227T745 233T961 235T1200 230T1430 216T1610 194V335H-5Z" fill="url(#swirls)" opacity=".65"/>
+</svg>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fff4d9">
+  <meta name="referrer" content="no-referrer">
+  <title>字海捞谜 · 汉字推理桌游</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='54'%3E🐟%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="words.js"></script>
+  <script defer src="game.js"></script>
+  <script defer src="network.js"></script>
+  <script defer src="ui.js"></script>
+</head>
+<body>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="fish" viewBox="0 0 52 42">
+      <path d="M2 30c7 0 7-5 14-5s7 5 14 5 9-5 19-5M9 38c7 0 9-5 15-4s10 6 20 1" stroke-width="3"/>
+      <path d="M12 21C9 7 24 0 39 4c-1 13-10 21-24 18l-8 2 1-6-5-6q7-1 9 9Z" fill="currentColor" stroke-width="2.5"/>
+      <circle cx="31" cy="9" r="2.1" fill="#fff4d9" stroke="none"/>
+      <path d="M23 7q-2 8 6 10" stroke="#fff4d9" stroke-width="2.2"/>
+      <path d="M44 11l5-2m-6 8 3 1" stroke-width="2.7"/>
+    </symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.8 2.4Q12 12 12 14m0 3v.1"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m0-6-6 6"/></symbol>
+    <symbol id="add" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke-width="2.7"/></symbol>
+    <symbol id="enter" viewBox="0 0 24 24"><path d="M13 4h6q2 0 2 2v12q0 2-2 2h-6M3 12h12M10 7l5 5-5 5"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20q0-7 7-7t7 7M16 4q6 4 0 8m2 2q4 1 4 6"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H4v12h1"/></symbol>
+    <symbol id="hook" viewBox="0 0 24 24"><circle cx="16" cy="5" r="2.7"/><path d="M16 8v7a6 6 0 1 1-12 0v-4l4 4"/></symbol>
+    <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  </svg>
+  <div class="scenery" aria-hidden="true">
+    <div class="islands"></div>
+    <div class="boat"></div>
+    <div class="sea"></div>
+    <div class="drift"><i>浪</i><i>花</i></div>
+  </div>
+  <header>
+    <div id="brand"><svg class="logo"><use href="#fish"/></svg>汉字推理桌游</div>
+    <button hidden id="leave" data-do="leave"><svg><use href="#close"/></svg>退出</button>
+    <div class="tools">
+      <button id="audio" data-do="audio" aria-label="关闭音效"><svg><use href="#sound"/></svg></button>
+      <button data-do="help"><svg><use href="#help"/></svg>玩法说明</button>
+    </div>
+  </header>
+  <main>
+    <section id="home">
+      <div class="heading">
+        <h1><img src="title.svg" alt="字海捞谜"></h1>
+        <p>猜出彼此的隐字，捞起共同的谜底</p>
+        <div class="meta"><svg><use href="#people"/></svg>2–5 人<span></span><svg><use href="#clock"/></svg>约 10 分钟</div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" data-do="create"><svg><use href="#add"/></svg>创建房间<svg><use href="#arrow"/></svg></button>
+        <button class="btn" data-do="join"><svg><use href="#enter"/></svg>加入房间<svg><use href="#arrow"/></svg></button>
+        <button class="local" data-do="local"><svg><use href="#phone"/></svg>同屏游玩</button>
+      </div>
+    </section>
+    <section id="board" hidden></section>
+  </main>
+  <dialog aria-labelledby="dialog-title"><button class="x" data-do="cancel" aria-label="关闭"><svg><use href="#close"/></svg></button><div id="modal"></div></dialog>
+  <div role="status" id="toast" popover="manual"></div>
+</body>
+</html>

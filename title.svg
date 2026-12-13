@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 548 152" fill="none" stroke="#183338" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
+ <!-- 字 -->
+ <g transform="translate(5 21) rotate(-7 60 60)">
+  <path d="M53 1l7 12M16 21 9 43M19 27Q67 21 111 24L101 43M34 50l48-5-24 23q20 55-17 40M8 79Q60 71 109 72" stroke-width="17"/>
+ </g>
+ <!-- 海 -->
+ <g transform="translate(137 10) rotate(5 56 60)">
+  <path d="M4 17l12 9M2 52l13 6M6 112l15-30M53 5 30 39M46 22l65-8M51 44l51-6q-2 97-28 81M48 47 35 99l80-6M28 72l92-8"/>
+  <path d="M66 53l5 5M62 81l5 5" stroke-width="11"/>
+ </g>
+ <!-- 捞 -->
+ <g transform="translate(271 19) rotate(-5 57 60)">
+  <path d="M4 34l37-4M24 6l-2 99q-1 14-16 5M3 78l35-21M46 21 114 18M62 5l3 28M98 3l-5 28M50 48l-4 12M52 49l62-4-1 14M53 76l53-6q-1 60-27 43M77 59q-3 41-34 56"/>
+ </g>
+ <!-- 谜 -->
+ <g transform="translate(404 12) rotate(6 62 64)">
+  <path d="M6 19l13 11M4 55l15-2-3 53 18-15M42 17l9 11M40 53l13-1-4 37Q49 108 34 114M50 99Q82 121 127 103M71 20l7 10M116 12l-10 17M66 49l55-6M91 9l1 82M87 52 65 84M96 54l24 22" stroke-width="13"/>
+ </g>
+</svg>
