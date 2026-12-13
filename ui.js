@@ -37,7 +37,7 @@ function show(title,html) {
 function help() {
   show('怎么玩？',`<div class="rules">
   <h3>一 · 留下两个线索</h3>
-  <p>每人抽到一个隐字。假如你抽到「灯」，可以写「台□」和「□笼」，让大家想到台灯和灯笼。点换位可调整字序。请用两个不同的字组成常用词。</p>
+  <p>每人抽到一个隐字。假如你抽到「城」，可以组「城市」和「长城」。别人只会看到「市」和「长」，不知道隐字在前还是在后。点「换位」可调整自己组的词。</p>
   <h3>二 · 猜隐字，找底字</h3>
   <p>看其他人的线索，猜出他们的隐字。所有隐字都能分别和<b>同一个底字</b>组词，顺序不限。人数少时会补充公共字。</p>
   <p>例如隐字和公共字是「灯、脑、影、话」，底字就是「电」，能组成电灯、电脑、电影、电话。</p>
@@ -137,7 +137,7 @@ function lobby(v) {
 }
 function clues(v) {
   return `<form id="clue"><h2>你的隐字</h2>${tile(v.mine)}
-    <p>补全两个词，让别人猜到「${v.mine}」<br><small>对方只会看到你填的字和空格的位置</small></p>
+    <p>补全两个词，让别人猜到「${v.mine}」<br><small>对方只看到两个提示字，看不到前后位置</small></p>
     ${[0,1].map(i=>`<div class="cluebox"><div class="word ${i?'reverse':''}">
       <input required autocomplete="off" placeholder="填" aria-label="线索 ${i+1}"><b>${v.mine}</b></div>
       <button type="button" class="swap" data-do="swap">${icon('swap')}换位</button></div>`).join('')}
@@ -150,7 +150,7 @@ function guesses(v) {
   return `<form id="guess"><h2>谁藏着什么字？</h2>
     <div class="note">你的隐字 ${tile(v.mine,true)}${v.extra.length?'　公共字 '+v.extra.map(c=>tile(c,true)).join(''):''}</div>
     <div class="guesses">${v.players.map((p,i)=>i===v.me?'':row(i,`<b class="who">${esc(p.name)}</b>
-      <span class="pair">${v.clues[i].map(w=>`<span>${esc(w.replace('_','□'))}</span>`).join('')}</span>`)).join('')}
+      <span class="pair">${v.clues[i].map(w=>`<span>${esc(w.replace('_',''))}</span>`).join('')}</span>`)).join('')}
     ${row('base','<div class="who"><b>共同底字</b><br><small>能与所有隐字和公共字组词</small></div>')}</div>
     <div class="hint">每格填一个汉字，可以留空<br>点 ${icon('hook')} 选一个有把握的答案，猜对再加 2 分</div>
     ${btn('提交答案')}</form>`;

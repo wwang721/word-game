@@ -95,7 +95,9 @@ const Game = (() => {
       out.done = Object.keys(phase === 'clue' ? s.clues : s.guesses);
     }
     if (phase === 'guess') {
-      out.clues = s.clues;
+      // 猜字时去掉词内位置，再按字排序，避免填写顺序暗示前后。
+      out.clues = Object.fromEntries(Object.entries(s.clues).map(([id, pair]) =>
+        [id, pair.map(word => word.replace('_', '')).sort()]));
       out.extra = s.words.slice(players.length).map(w => w.replace(s.base, ''));
     }
     if (phase === 'result') {

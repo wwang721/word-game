@@ -30,12 +30,14 @@ for (const count of [2,3,4,5]) {
     for (let i=0;i<count;i++) {
       const v=Game.view(s,i);
       assert.equal(v.extra.length,Math.max(0,4-count));
+      for (const pair of Object.values(v.clues)) assert.deepEqual(pair,['乙','甲']);
       assert.ok(!v.guesses&&!v.base&&!v.words);
       const a={base:s.base};
       for(let j=0;j<count;j++) if(i!==j)a[j]=Game.view(s,j).mine;
       play(i,'guess',{a,hook:'base'});
     }
     assert.equal(s.phase,'result');
+    assert.deepEqual(Game.view(s,0).clues[0],clue.pair);
     for(const player of s.players)assert.equal(player.score,(3*(count-1)+5)*round);
   }
   assert.equal(new Set(s.used).size,5);
