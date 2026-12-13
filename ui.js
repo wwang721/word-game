@@ -9,7 +9,15 @@ const avatar = i => `<span class="avatar a${i}">${+i+1}</span>`;
 const preset = ['小鱼','海星','贝壳','海鸥','浪花','珊瑚'];
 const key = 'wordsea-v1';
 const read = () => {try{return JSON.parse(sessionStorage.getItem(key))}catch{return null}};
-function save(data) {try {if(data) sessionStorage.setItem(key,JSON.stringify(data)); else sessionStorage.removeItem(key)}catch{}}
+const historyKey='wordsea-recent-v1';
+function recentLetters() {try {return JSON.parse(localStorage.getItem(historyKey))}catch{return []}}
+function save(data) {
+  try {if(data) sessionStorage.setItem(key,JSON.stringify(data)); else sessionStorage.removeItem(key)}catch{}
+  const state=data?.local || data?.session?.state;
+  if(state?.phase==='result' && state.recent) {
+    try {localStorage.setItem(historyKey,JSON.stringify(state.recent))}catch{}
+  }
+}
 let conn, local, view, gate, pending, lastPage, notifyTimer, trying=0, linkCode='';
 const tone = (hz=520) => SeaAudio.effect(hz);
 function updateAudioButton() {
@@ -65,13 +73,13 @@ function setup(mode) {
       ${choices('玩家人数','count',Array.from({length:Game.MAX_PLAYERS-1},(_,i)=>i+2),2,'人')}<div class="names">${names(2)}</div>`:
       `<label>你的昵称<input required name="player" maxlength="10" placeholder="输入昵称" autocomplete="nickname"></label>`}
     ${joining?`<label>房间码<input name="code" placeholder="8 位字母或数字" autocapitalize="characters" autocomplete="off" required maxlength="12" value="${linkCode}"></label>`:choices('游戏轮数','rounds',Game.roundOptions,3,'轮')}
-    ${offline?'':'<p class="hint">每人用自己的设备加入，房主需保持页面打开。</p>'}
+    ${offline?'':joining?'<p class="hint">断线后输入原昵称和房间码即可回座。换设备或浏览器时由房主确认。</p>':'<p class="hint">每人用自己的设备加入，房主需保持页面打开。</p>'}
     ${btn(offline?'开始游戏':joining?'加入房间':'创建房间')}
   </form>`);
 }
 function home(message) {
   SeaAudio.soften(false);
-  trying++; conn?.stop();conn=null;local=view=lastPage=pending=null;save(null);
+  trying++; conn?.stop();conn=null;local=view=lastPage=pending=null;gate=false;save(null);
   dialog.close(); board.replaceChildren();board.hidden=true;$('#leave').hidden=true;
   $('#brand').hidden=false;$('#home').hidden=false;document.body.className='';
   if(message) tell(message);
@@ -89,14 +97,26 @@ async function online(opts) {
   const id=++trying;
   show(opts.saved?'正在返回房间':'正在连接',`<p id="connecting">正在连接字海…</p>${btn('取消','cancel','')}`);
   try {
-    const c=await Room.open(opts,{
+    const c=await Room.open({...opts,recent:recentLetters()},{
       state(v,s) {
         if(id!==trying)return;
         s.joined=true;save({session:s});
         if($('#connecting')) {dialog.close();modal.replaceChildren()}
         display(v);
       },
-      status(t) {const e=$('#status');if(e){e.textContent=t;e.classList.toggle('wait',t!=='已连接')}},
+      status(t) {
+        const e=$('#status') || $('#connecting');
+        if(e){e.textContent=t;e.classList.toggle('wait',t!=='已连接')}
+      },
+      requestSeat(name,resolve) {
+        const prompt=$('#seat-request');
+        $('#seat-name').textContent=name;
+        $('#seat-allow').onclick=()=>resolve(true);
+        $('#seat-deny').onclick=()=>resolve(false);
+        prompt.oncancel=()=>resolve(false);
+        prompt.showModal();
+      },
+      closeRequest() {$('#seat-request').close()},
       error,end(msg) {if(id===trying) home(msg)}
     });
     if(id!==trying)c.stop();else conn=c;
@@ -260,7 +280,7 @@ document.addEventListener('submit',async event=>{
   try {
     switch(form.id) {
       case 'local': {
-        let s=Game.create(players[0],rounds);
+        let s=Game.create(players[0],rounds,recentLetters());
         for(const name of players.slice(1))s=Game.move(s,-1,'join',{name});
         local=Game.move(s,0,'start',{round:0});
         dialog.close();localShow();break;
@@ -328,7 +348,14 @@ document.addEventListener('click',async e=>{
     }
     case 'remove':conn.remove(+b.dataset.seat);break;
     case 'leave':
-      show('退出游戏？',`<p>${local?'本局进度将被清除。':view.me===0?'退出将解散房间，所有人都会回到首页。':'退出后其他玩家将回到房间，重新开局。'}</p>${btn('继续游戏','cancel')}${btn('确认退出','quit','')}${!local&&view.me===0&&view.phase!=='lobby'?'<button class="sub" data-do="reset">结束本局，返回房间</button>':''}`);break;
+      if(!local && view.me!==0) {
+        show('离开房间？',`<p>暂时离开会保留座位，其他人需要等你回来。用原昵称「${esc(conn.session.name)}」和房间码重新加入。</p>
+          <button class="room-code" data-do="copy">${conn.session.code}${icon('copy')}</button>
+          ${btn('继续游戏','cancel')}${btn('暂时离开，保留座位','away','')}
+          <button class="sub" data-do="quit">退出座位，所有人重新开局</button>`);
+      }else show('退出游戏？',`<p>${local?'本局进度将被清除。':'退出将解散房间，所有人都会回到首页。'}</p>${btn('继续游戏','cancel')}${btn('确认退出','quit','')}${!local&&view.phase!=='lobby'?'<button class="sub" data-do="reset">结束本局，返回房间</button>':''}`);
+      break;
+    case 'away':home('座位已保留，使用原昵称和房间码重新加入');break;
     case 'reset':dialog.close();act('reset');break;
     case 'quit':try{await conn?.leave()}finally{home()}break;
   }

@@ -4,7 +4,30 @@ const Game = (() => {
   const MAX_PLAYERS = 6;
   const ENDLESS = 0; // 轮数通过 JSON 同步和保存，用 0 表示不限轮数。
   const roundOptions = [1, 3, 5, ENDLESS];
+  const HISTORY = 40;
   const han = /^[\u3400-\u4dbf\u4e00-\u9fff]$/u;
+  const cards = deck.map(row => {
+    const [base, ...words] = row.split(' ');
+    return {base, words, chars: words.map(w => w.replace(base, ''))};
+  });
+  // 双向组词索引。另补一些常见搭配，只用于判断公共字是否过于直白。
+  const partners = new Map();
+  const examples = '生火 开火 开水 房间 空房 车间 空车 送报 送信 报道 信道 文件 件数 天日 天气 白水 白糖 年初 月初 手工 画工 手法 画法 手笔 画笔 出手 手球 出水 水球 情趣 情意 意气 趣味 校门 家门 茶叶 叶面 大会 会场 大战 战场 名家 画家 画作 名作 汉人 人文 名人 行人 出名 出行 公文 发文 公告 告发 公车 发车 品德 美德 美酒 品酒 水电 水瓶 电气 气瓶 枫林 枫叶 松林 松叶 会见 会话 遇见 遇到 小心 心法 满天 天球 满地 地球 好人 真人 好话 真话 相识 认识 互相 互认 电信 来电';
+  for (const [x,y] of [...cards.flatMap(c => c.words), ...examples.split(' ')]) {
+    if (!partners.has(x)) partners.set(x, new Set());
+    if (!partners.has(y)) partners.set(y, new Set());
+    partners.get(x).add(y);
+    partners.get(y).add(x);
+  }
+  function possibleBases(letters) {
+    return [...(partners.get(letters[0]) || [])].filter(b=>letters.every(x=>partners.get(x)?.has(b)));
+  }
+  for (const card of cards) {
+    const {chars} = card;
+    card.pairs = chars.flatMap((x,i) => chars.slice(i+1).map(y => [x,y]))
+      .filter(pair => possibleBases(pair).length >= 3);
+    card.singles = chars.filter(x => partners.get(x).size >= 6).map(x => [x]);
+  }
   function check(ok, message) {
     if (!ok) throw new Error(message);
   }
@@ -12,9 +35,10 @@ const Game = (() => {
     check(typeof name === 'string' && /^[^\x00-\x1f\x7f]{1,10}$/u.test(name.trim()), '昵称请填 1–10 个字');
     return name.trim();
   }
-  function create(name, rounds) {
+  function create(name, rounds, recent=[]) {
     check(roundOptions.includes(rounds), '轮数无效');
-    return { rounds, round: 0, phase: 'lobby', players: [{name: nameOf(name), score: 0}], used: [], rev: 1 };
+    const history=Array.isArray(recent) ? recent.filter(s=>typeof s==='string' && s.length<=MAX_PLAYERS && [...s].every(c=>han.test(c))).slice(-HISTORY) : [];
+    return { rounds, round: 0, phase: 'lobby', players: [{name: nameOf(name), score: 0}], used: [], recent: history, rev: 1 };
   }
   function shuffle(items) {
     for (let i = items.length - 1; i > 0; i--) {
@@ -24,17 +48,57 @@ const Game = (() => {
     return items;
   }
   function deal(s) {
-    // 每轮用过的底字只记到本副牌抽完。换牌时避开上一轮，分数和轮次照常累计。
-    const used = new Set(s.used);
-    let options = deck.filter(row => !used.has(row[0]));
-    if (!options.length) {
-      s.used = [];
-      options = deck.filter(row => row[0] !== s.base);
+    const n=s.players.length;
+    const recent=s.recent || [];
+    const blocked=new Set(recent.join(''));
+    const last=s.used.at(-1);
+    if (s.used.length===cards.length) s.used=[];
+    const used=new Set(s.used);
+    const available=cards.filter(c=>c.base!==last && !used.has(c.base));
+    // 优先发选择余地小的题，常用字留给后续题目。
+    function choose(pool) {
+      const choices=[];
+      for (const card of pool) {
+        const free=card.chars.filter(x=>!blocked.has(x));
+        if(free.length<n)continue;
+        const hints=n===2 ? card.pairs : n===3 ? card.singles : [[]];
+        const valid=hints.filter(h=>free.length-h.filter(x=>!blocked.has(x)).length>=n);
+        if(valid.length)choices.push({card,free,valid});
+      }
+      const urgent=choices.filter(o=>o.free.length<=n+1);
+      const group=urgent.length ? urgent : choices;
+      return group[Math.floor(Math.random()*group.length)];
     }
-    const [base, ...words] = options[Math.floor(Math.random() * options.length)].split(' ');
+    let choice=choose(available);
+    if(!choice) {
+      // 极端情况下把受限的底字延后，仍然严格保留全桌的隐字间隔。
+      const skip=new Set(s.used.slice(-HISTORY));
+      choice=choose(cards.filter(c=>!skip.has(c.base)));
+      s.used.splice(s.used.indexOf(choice.card.base),1);
+    }
+    const {card:{base,chars,words},free,valid}=choice;
+    const hints=valid[Math.floor(Math.random()*valid.length)];
+    const candidates=shuffle(free.filter(x=>!hints.includes(x)));
+    if(available.length<=HISTORY) {
+      const demand=new Map();
+      for(const other of available)for(const x of other.chars)demand.set(x,(demand.get(x)||0)+1);
+      candidates.sort((x,y)=>(demand.get(x)||0)-(demand.get(y)||0));
+    }
+    const hidden=candidates.slice(0,n);
+    // 公共字应有多个解，但尽量让玩家的隐字合在一起后指向唯一底字。
+    if(hints.length && possibleBases([...hints,...hidden]).length>1) {
+      for(const x of candidates.slice(n)) {
+        if(possibleBases([...hints,...hidden.slice(1),x]).length===1) {
+          hidden[0]=x;
+          break;
+        }
+      }
+    }
+    shuffle(hidden);
+    s.recent=[...recent,hidden.join('')].slice(-HISTORY);
     s.used.push(base);
     Object.assign(s, {round: s.round + 1, phase: 'clue', base, clues: {}, guesses: {},
-      words: shuffle(words).slice(0, Math.max(4, s.players.length))});
+      words: [...hidden,...shuffle(hints.slice())].map(x=>words[chars.indexOf(x)])});
   }
   function isFinal(s) {
     return s.rounds === ENDLESS ? !!s.finished : s.round >= s.rounds;
@@ -67,7 +131,7 @@ const Game = (() => {
       if (action === 'leave' || action === 'reset') {
         if (action === 'reset') check(i === 0, '请由房主操作');
         if (action === 'leave') s.players.splice(i, 1);
-        return {rev: s.rev + 1, rounds: s.rounds, round: 0, phase: 'lobby', used: [],
+        return {rev: s.rev + 1, rounds: s.rounds, round: 0, phase: 'lobby', used: s.used, recent: s.recent,
           players: s.players.map(p => ({name: p.name, score: 0}))};
       }
       check(data.round === s.round, '轮次已更新，请刷新');
@@ -123,6 +187,6 @@ const Game = (() => {
     }
     return out;
   }
-  return {create, move, view, han, MAX_PLAYERS, ENDLESS, roundOptions, isFinal};
+  return {create, move, view, han, MAX_PLAYERS, ENDLESS, roundOptions, isFinal, possibleBases};
 })();
 if (typeof module !== 'undefined') module.exports = Game;

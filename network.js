@@ -8,6 +8,19 @@ const Room = (() => {
   const curve = {name: 'ECDH', namedCurve: 'P-256'};
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
+  // 每个浏览器只保留近期的回座凭证，不保存房主密钥或题目。
+  const seatKey='wordsea-seats-v1';
+  function seatTicket(code,name,ticket) {
+    try {
+      const entries=JSON.parse(localStorage.getItem(seatKey)||'[]').filter(e=>e.expires>Date.now());
+      const match=entries.find(e=>e.code===code && e.name===name);
+      if(ticket===undefined)return match?.ticket;
+      if(match?.ticket===ticket)return;
+      const rest=entries.filter(e=>e!==match);
+      if(ticket)rest.push({code,name,ticket,expires:Date.now()+24*3600000});
+      localStorage.setItem(seatKey,JSON.stringify(rest.slice(-12)));
+    }catch{} // 禁用本地存储时，仍可请房主确认。
+  }
   async function roomCode(id) {
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', decode(id)));
     return [...digest.slice(0, 8)].map(n => alphabet[n % 32]).join('');
@@ -25,12 +38,13 @@ const Room = (() => {
   // 一个房主负责发牌和判分，每个玩家只收到自己的加密视图。
   // sessionStorage 限于当前标签页，刷新后复用密钥，不把密钥放入邀请链接。
   class Connection {
-    static async open({name, rounds, code, saved}, callbacks) {
+    static async open({name, rounds, code, saved, recent}, callbacks) {
       const who = await identity(saved?.who);
       const owner = saved ? saved.owner : !code;
-      const session = saved || {who, owner, name, code: code || await roomCode(who.id)};
+      const session = saved || {who, owner, name:name.trim(), code: code || await roomCode(who.id)};
+      if(!owner && !saved)session.ticket=seatTicket(session.code,session.name);
       if (owner && !saved) Object.assign(session, {
-        state: Game.create(name, rounds), ids: [who.id], epoch: crypto.randomUUID()
+        state: Game.create(name, rounds, recent), ids: [who.id], epoch: crypto.randomUUID()
       });
       const conn = new Connection(session, callbacks);
       conn.key = await crypto.subtle.importKey('jwk', who.secret, curve, false, ['deriveKey']);
@@ -137,9 +151,18 @@ const Room = (() => {
       if (s.owner) return this.handle(from, msg);
       this.lastHost = Date.now();
       if (msg.end) return this.fail(msg.end);
+      if (msg.waiting && this.initial) {
+        this.waiting=true;
+        this.cb.status('等待房主确认回座');
+        return;
+      }
       if (msg.error && this.initial) return this.fail(msg.error);
       if (msg.error) this.cb.error(msg.error);
       if (msg.view && (!this.view || msg.view.rev >= this.view.rev)) {
+        if(msg.ticket && s.ticket!==msg.ticket) {
+          s.ticket=msg.ticket;
+          seatTicket(s.code,s.name,s.ticket);
+        }
         this.view = msg.view;
         this.epoch = msg.epoch;
         this.present();
@@ -148,20 +171,69 @@ const Room = (() => {
         this.view?.done?.includes(String(this.view.me)))) this.pending = null;
       this.cb.status('已连接');
     }
+    // 重绑原座位，不走 leave / join，不重置分数、线索、猜测或其他玩家的轮次。
+    reclaim(from, old) {
+      const s=this.session, i=s.ids.indexOf(old);
+      if(i<1 || this.closed || s.ids.includes(from))return;
+      if(this.request?.old===old) {
+        this.transmit(this.request.from,{error:'原玩家已恢复座位'});
+        this.clearRequest();
+      }
+      s.ids[i]=from;
+      this.lastSeen.delete(old);
+      this.lastSeen.set(from,Date.now());
+      this.receipts?.delete(old);
+      delete s.tickets[old];
+      s.tickets[from]=crypto.randomUUID();
+      this.transmit(old,{end:'你的座位已在其他页面恢复'});
+      this.update();
+    }
+    requestSeat(from,old,name) {
+      if(this.request) {
+        return this.transmit(from,this.request.from===from ? {waiting:true} : {error:'房主正在确认另一位玩家，请稍后重试'});
+      }
+      if(!this.cb.requestSeat)return this.transmit(from,{error:'这个昵称已经有人用了'});
+      const request=this.request={from,old};
+      const resolve=ok=>{
+        if(this.request!==request)return;
+        this.clearRequest();
+        if(ok && this.session.ids.includes(old))this.reclaim(from,old);
+        else this.transmit(from,{error:'未获房主确认，请核对昵称后重试'});
+      };
+      request.timer=setTimeout(()=>resolve(false),30000);
+      this.transmit(from,{waiting:true});
+      this.cb.requestSeat(name,resolve);
+    }
+    clearRequest() {
+      if(!this.request)return;
+      clearTimeout(this.request.timer);
+      this.request=null;
+      this.cb.closeRequest?.();
+    }
     handle(from, msg) {
       const s = this.session;
-      let i = s.ids.indexOf(from);
+      const i = s.ids.indexOf(from);
       const reply = body => this.transmit(from, {...body, receipt: msg.id});
-      const snapshot = () => ({view: Game.view(s.state, i), epoch: s.epoch});
+      const snapshot = () => ({view: Game.view(s.state, i), epoch: s.epoch, ticket:s.tickets?.[from]});
       if (msg.action === 'sync') {
+        s.tickets ||= {};
         if (i < 0) {
           if (msg.returning) return reply({end: '你已离开房间'});
+          const seat=s.state.players.findIndex(p=>p.name===msg.name);
+          if(seat===0)return reply({error:'房主请回到原来的游戏标签页'});
+          if(seat>0) {
+            const old=s.ids[seat];
+            if(msg.ticket && msg.ticket===s.tickets[old])return this.reclaim(from,old);
+            return this.requestSeat(from,old,s.state.players[seat].name);
+          }
           try { s.state = Game.move(s.state, -1, 'join', {name: msg.name}); }
           catch (e) { return reply({error: e.message}); }
           s.ids.push(from);
+          s.tickets[from]=crypto.randomUUID();
           this.lastSeen.set(from, Date.now());
           return this.update();
         }
+        s.tickets[from] ||= crypto.randomUUID();
         this.lastSeen.set(from, Date.now());
         return reply(msg.rev === s.state.rev ? {} : snapshot());
       }
@@ -185,7 +257,7 @@ const Room = (() => {
     publish() {
       const s = this.session;
       return Promise.all(s.ids.slice(1).map((id, k) =>
-        this.transmit(id, {view: Game.view(s.state, k+1), epoch: s.epoch, receipt: this.receipts?.get(id)})));
+        this.transmit(id, {view: Game.view(s.state, k+1), epoch: s.epoch, ticket:s.tickets?.[id], receipt: this.receipts?.get(id)})));
     }
     update() {
       this.present();
@@ -195,11 +267,12 @@ const Room = (() => {
       const s = this.session;
       this.lastSync = Date.now();
       if (!this.host) return this.broadcast({hello: true});
-      this.transmit(this.host, {action: 'sync', name: s.name, rev: this.view?.rev, returning: !!s.joined});
+      this.transmit(this.host, {action: 'sync', name: s.name, rev: this.view?.rev, returning: !!s.joined, ticket:s.ticket});
     }
     tick() {
       const now = Date.now();
-      if (this.initial && now - this.started > 16000) {
+      if (this.initial && now - this.started > (this.waiting?45000:16000)) {
+        if(this.waiting)return this.fail('回座确认超时，请重新加入');
         return this.fail(this.ready ? '没找到房间，请核对房间码，确认房主已打开游戏' : '连接超时，请检查网络或 Supabase 项目状态');
       }
       if (now - this.lastReply > 40000) return this.connect();
@@ -236,13 +309,18 @@ const Room = (() => {
       s.state = Game.move(s.state, i, 'leave');
       s.epoch = crypto.randomUUID();
       const id = s.ids.splice(i,1)[0];
+      if(s.tickets)delete s.tickets[id];
+      if(this.request?.old===id)this.clearRequest();
       this.transmit(id, {end: '已离开房间'});
       this.update();
     }
     async leave() {
       const s = this.session;
       if (s.owner) await Promise.all(s.ids.slice(1).map(id => this.transmit(id, {end: '房主已解散房间'})));
-      else if (this.host) await this.transmit(this.host, {action: 'leave'});
+      else if (this.host) {
+        seatTicket(s.code,s.name,null);
+        await this.transmit(this.host, {action: 'leave'});
+      }
       this.stop();
     }
     fail(message) {
@@ -251,6 +329,7 @@ const Room = (() => {
     }
     stop() {
       this.closed = true;
+      this.clearRequest();
       clearInterval(this.timer);
       clearTimeout(this.retry);
       document.removeEventListener('visibilitychange', this.wake);

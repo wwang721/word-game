@@ -6,13 +6,16 @@
   <meta name="theme-color" content="#fff4d9">
   <meta name="referrer" content="no-referrer">
   <title>字海捞谜 · 汉字推理桌游</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='54'%3E🐟%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="字海捞谜">
   <link rel="stylesheet" href="style.css?v=sponsor1">
   <script defer src="words.js?v=deck200"></script>
-  <script defer src="game.js?v=endless6"></script>
-  <script defer src="network.js"></script>
+  <script defer src="game.js?v=deal40"></script>
+  <script defer src="network.js?v=rejoin1"></script>
   <script defer src="music.js?v=player3"></script>
-  <script defer src="ui.js?v=player3"></script>
+  <script defer src="ui.js?v=rejoin1"></script>
 </head>
 <body>
   <audio id="soundtrack" loop playsinline preload="metadata" src="./boat-song.m4a"></audio>
@@ -79,6 +82,14 @@
     <section id="board" hidden></section>
   </main>
   <dialog aria-labelledby="dialog-title"><button class="x" data-do="cancel" aria-label="关闭"><svg><use href="#close"/></svg></button><div id="modal"></div></dialog>
+  <dialog id="seat-request" aria-labelledby="seat-title">
+    <section class="stack">
+      <h2 id="seat-title">确认玩家回座</h2>
+      <p>有新设备申请回到「<strong id="seat-name"></strong>」的座位。请先和好友核实，允许后原页面会断开。</p>
+      <button class="btn primary" id="seat-allow">允许回座</button>
+      <button class="btn" id="seat-deny" autofocus>拒绝</button>
+    </section>
+  </dialog>
   <div role="status" id="toast" popover="manual"></div>
 </body>
 </html>

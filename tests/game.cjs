@@ -13,10 +13,11 @@ for (const row of deck) {
   assert.ok(chars.every(c=>Game.han.test(c)&&c!==base));
 }
 assert.throws(()=>Game.create('0',-1));
-for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],[6,Game.ENDLESS]]) {
+for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],...[2,3,4,5,6].map(n=>[n,Game.ENDLESS])]) {
   const endless=rounds===Game.ENDLESS;
   const limit=endless ? 2*deck.length+1 : rounds;
   let s = Game.create('0',rounds);
+  const previousHands=[];
   const play = (i,action,data={}) => {s=Game.move(s,i,action,{round:s.round,...data})};
   assert.throws(()=>play(0,'start'));
   for (let j=1;j<count;j++) play(-1,'join',{name:String(j)});
@@ -30,6 +31,12 @@ for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],[6,Game.ENDLESS]]) {
     assert.notEqual(s.base,previous);
     assert.equal(s.used.length,1+(round-1)%deck.length);
     assert.equal(new Set(s.used).size,s.used.length);
+    const seen=new Set(previousHands.slice(-40).join(''));
+    const hand=s.players.map((_,i)=>Game.view(s,i).mine);
+    assert.equal(new Set(hand).size,count);
+    for(const x of hand)assert.ok(!seen.has(x),'recent hidden letter: '+x);
+    previousHands.push(hand.join(''));
+    assert.deepEqual(s.recent,previousHands.slice(-40));
     if(round===1)assert.throws(()=>play(0,'finish'));
     const clue={pair:['甲_','_乙']};
     assert.throws(()=>play(0,'clue',{pair:['甲_','_甲']}));
@@ -37,7 +44,7 @@ for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],[6,Game.ENDLESS]]) {
     for (let i=0;i<count;i++) {
       const v=Game.view(s,i);
       assert.equal(v.phase,'clue');
-      assert.ok(!v.words&&!v.base&&!v.clues);
+      assert.ok(!v.words&&!v.base&&!v.clues&&!v.recent);
       play(i,'clue',clue);
       assert.throws(()=>play(i,'clue',clue));
     }
@@ -45,6 +52,11 @@ for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],[6,Game.ENDLESS]]) {
       const v=Game.view(s,i);
       assert.deepEqual(v.myWords,['甲'+v.mine,v.mine+'乙']);
       assert.equal(v.extra.length,Math.max(0,4-count));
+      if(i===0 && count<=3) {
+        assert.ok(v.extra.every(c=>!hand.includes(c)));
+        assert.ok(Game.possibleBases(v.extra).includes(s.base));
+        assert.ok(Game.possibleBases(v.extra).length>=(count===2?3:6));
+      }
       for (const pair of Object.values(v.clues)) assert.deepEqual(pair,['乙','甲']);
       assert.ok(!v.guesses&&!v.base&&!v.words);
       const a={base:s.base};
@@ -74,6 +86,11 @@ for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],[6,Game.ENDLESS]]) {
   assert.equal(s.round,0);
   assert.ok(!Game.isFinal(s));
   assert.ok(s.players.every(p=>!p.score));
+  const usedLetters=new Set(previousHands.slice(-40).join(''));
+  play(0,'start');
+  assert.ok(s.players.every((_,i)=>!usedLetters.has(Game.view(s,i).mine)));
+  const copy=Game.create('0',rounds,previousHands);
+  assert.deepEqual(copy.recent,previousHands.slice(-40));
 }
 // 只有一人猜中对方隐字，双方各得一分。
 let duel=Game.create('甲',1);
