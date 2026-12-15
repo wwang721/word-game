@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const Game = require('../game.js');
 const deck = require('../words.js');
 const associations = require('../associations.js');
+const difficulty = require('../difficulty.js');
 const risks=new Map(), links=new Map();
 for(const item of associations) {
   assert.match(item,/^[\u3400-\u9fff]+:[\u3400-\u9fff]*$/u);
@@ -26,8 +27,11 @@ for(const [x,b] of ['月明','亮明','壤土','焰火','脑电','伞雨'])asser
 for(const [x,y] of ['月亮','车灯','山水','河岸'])assert.ok(links.get(x).has(y));
 assert.ok(deck.length >= 200);
 assert.equal(new Set(deck.map(row=>row[0])).size,deck.length);
+assert.equal(Object.keys(difficulty).length,deck.length);
+const removed=new Set(['村办','初叶','中叶','末叶','现时','因子','性子']);
 for (const row of deck) {
   const [base,...words] = row.split(' ');
+  assert.ok(words.every(word=>!removed.has(word)),row);
   assert.ok(Game.han.test(base),row);
   assert.ok(words.length>=12,row);
   assert.ok(words.every(word=>word.length===2 && word.includes(base)),row);
@@ -35,6 +39,10 @@ for (const row of deck) {
   assert.equal(new Set(chars).size,words.length,row);
   assert.ok(chars.every(c=>Game.han.test(c)&&c!==base&&risks.has(c)),row);
   assert.ok(chars.filter(x=>eligible(x,base)).length>=12,row);
+  const [easy,hard]=difficulty[base];
+  assert.ok(easy.length>=3,row);
+  assert.equal(new Set(easy+hard).size,easy.length+hard.length,row);
+  for(const x of easy+hard)assert.ok(chars.includes(x)&&eligible(x,base),base+x);
 }
 assert.throws(()=>Game.create('0',-1));
 for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],...[2,3,4,5,6].map(n=>[n,Game.ENDLESS])]) {
@@ -63,7 +71,13 @@ for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],...[2,3,4,5,6].map(n
       assert.ok(eligible(x,s.base),'strong association or too few alternatives: '+x+s.base);
       for(const y of hand)assert.ok(!links.get(x).has(y),'conflicting hidden characters: '+x+y);
     }
-    assert.deepEqual(Game.possibleBases(s.words.map(w=>w.replace(s.base,''))),[s.base]);
+    const all=s.words.map(w=>w.replace(s.base,''));
+    const [easy,hard]=difficulty[s.base];
+    assert.equal(all.filter(x=>easy.includes(x)).length,1,s.words.join(' '));
+    assert.ok(hand.some(x=>easy.includes(x)),'不要把较易联想的字用作公共字');
+    assert.ok(all.filter(x=>hard.includes(x)).length<=1,s.words.join(' '));
+    assert.ok(all.every(x=>!risks.get(x).has(s.base)),s.words.join(' '));
+    assert.deepEqual(Game.possibleBases(all),[s.base]);
     previousHands.push(hand.join(''));
     assert.deepEqual(s.recent,previousHands.slice(-40));
     if(round===1)assert.throws(()=>play(0,'finish'));

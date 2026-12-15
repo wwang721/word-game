@@ -2,6 +2,7 @@
 const Game = (() => {
   const deck = typeof module === 'undefined' ? WordDeck : require('./words.js');
   const associations = typeof module === 'undefined' ? WordAssociations : require('./associations.js');
+  const difficulty = typeof module === 'undefined' ? WordDifficulty : require('./difficulty.js');
   const MAX_PLAYERS = 6;
   const ENDLESS = 0; // 轮数通过 JSON 同步和保存，用 0 表示不限轮数。
   const roundOptions = [1, 3, 5, ENDLESS];
@@ -11,7 +12,7 @@ const Game = (() => {
     const [base, ...words] = row.split(' ');
     return {base, words, chars: words.map(w => w.replace(base, ''))};
   });
-  // 公共字只按题卡和完整示例词计算候选底字。联想表仅用于筛选玩家隐字。
+  // 公共字只按题卡和完整示例词计算候选底字。
   const partners = new Map();
   const examples = '生火 开火 开水 房间 空房 车间 空车 送报 送信 报道 信道 文件 件数 天日 天气 白水 白糖 年初 月初 手工 画工 手法 画法 手笔 画笔 出手 手球 出水 水球 情趣 情意 意气 趣味 校门 家门 茶叶 叶面 大会 会场 大战 战场 名家 画家 画作 名作 汉人 人文 名人 行人 出名 出行 公文 发文 公告 告发 公车 发车 品德 美德 美酒 品酒 水电 水瓶 电气 气瓶 枫林 枫叶 松林 松叶 会见 会话 遇见 遇到 小心 心法 满天 天球 满地 地球 好人 真人 好话 真话 相识 认识 互相 互认 电信 来电';
   function link(index,x,y) {
@@ -34,11 +35,16 @@ const Game = (() => {
   }
   for (const card of cards) {
     const {chars} = card;
-    // 底字是强联想，或去掉底字还凑不出五种搭配时，只可充当公共字。
-    card.hidden=chars.filter(x=>risks.has(x) && !risks.get(x).has(card.base) && links.get(x).size>=6);
-    card.pairs = chars.flatMap((x,i) => chars.slice(i+1).map(y => [x,y]))
-      .filter(pair => possibleBases(pair).length >= 3);
-    card.singles = chars.filter(x => partners.get(x).size >= 6).map(x => [x]);
+    const [easy,hard]=difficulty[card.base];
+    card.easy=easy;
+    card.hard=hard;
+    // 过强联想完全排除。较容易联想的字留给玩家，公共字只能补适中或偏难的词。
+    const safe=chars.filter(x=>risks.has(x) && !risks.get(x).has(card.base));
+    card.hidden=safe.filter(x=>links.get(x).size>=6);
+    const hints=safe.filter(x=>!easy.includes(x));
+    card.pairs = hints.flatMap((x,i) => hints.slice(i+1).map(y => [x,y]))
+      .filter(([x,y])=>!(hard.includes(x) && hard.includes(y)) && possibleBases([x,y]).length >= 3);
+    card.singles = hints.filter(x => partners.get(x).size >= 6).map(x => [x]);
   }
   function check(ok, message) {
     if (!ok) throw new Error(message);
@@ -61,44 +67,54 @@ const Game = (() => {
   }
   // 揭晓全部隐字后应只剩一个底字。猜字前，尽量让每个人仅凭自己的
   // 隐字和公共字仍有多种解。选项已打乱，分数相同时保留随机顺序。
-  function publicLetters(base,hand,hints) {
+  function publicLetters(card,hand,hints,hasHard) {
     const answers=possibleBases(hand);
     if(hand.length>=4)return answers.length===1 ? [] : null;
     let best=null, bestScore=-1;
     for(const xs of hints) {
-      if(xs.some(x=>hand.includes(x)))continue;
-      if(answers.some(b=>b!==base && xs.every(x=>partners.get(x).has(b))))continue;
-      const safe=xs.every(x=>!risks.get(x).has(base));
-      const uncertain=hand.filter(x=>possibleBases([x,...xs]).length>1).length;
-      const score=(safe ? hand.length+1 : 0)+uncertain;
+      if(xs.some(x=>hand.includes(x) || (hasHard && card.hard.includes(x))))continue;
+      if(answers.some(b=>b!==card.base && xs.every(x=>partners.get(x).has(b))))continue;
+      const score=hand.filter(x=>possibleBases([x,...xs]).length>1).length;
       if(score>bestScore) {
         best=xs;
         bestScore=score;
-        if(safe && uncertain===hand.length)break;
+        if(score===hand.length)break;
       }
     }
     return best;
   }
-  // 先选整桌隐字，再补公共字。若后续座位无法避开前面的线索，就回退换一个字。
+  // 先选一个较容易联想的隐字，再凑齐整桌。偏难的词（含公共字）最多一个。
   function handFor(card,free,n) {
-    const hints=n===2 ? shuffle(card.pairs.slice()) : n===3 ? shuffle(card.singles.slice()) : [[]];
+    const hints=n===2 ? shuffle(card.pairs.slice()) : n===3 ? shuffle(card.singles.slice()) : [];
+    const rest=free.filter(x=>!card.easy.includes(x));
     const hand=[];
-    function search(start) {
+    function search(start,hasHard) {
       if(hand.length===n) {
-        const extra=publicLetters(card.base,hand,hints);
+        const extra=publicLetters(card,hand,hints,hasHard);
         return extra && {card, hidden:hand.slice(), extra};
       }
-      for(let j=start;j<=free.length-(n-hand.length);j++) {
-        const x=free[j];
+      for(let j=start;j<=rest.length-(n-hand.length);j++) {
+        const x=rest[j], hard=card.hard.includes(x);
+        if(hard && hasHard)continue;
         if(hand.some(y=>links.get(x).has(y)))continue;
         hand.push(x);
-        const match=search(j+1);
+        const match=search(j+1,hasHard || hard);
         if(match)return match;
         hand.pop();
       }
     }
-    return search(0);
+    for(const x of free) {
+      if(!card.easy.includes(x))continue;
+      hand.push(x);
+      const match=search(0,false);
+      if(match)return match;
+      hand.pop();
+    }
   }
+  // 一个字若有 k 张题卡能用，就给每张卡计 1/k。总和小的卡更依赖大家都要用的字。
+  const frequency=new Map();
+  for(const card of cards)for(const x of card.hidden)frequency.set(x, (frequency.get(x)||0)+1);
+  for(const card of cards)card.supply=card.hidden.reduce((sum,x)=>sum+1/frequency.get(x),0);
   function deal(s) {
     const n=s.players.length;
     const recent=s.recent || [];
@@ -108,20 +124,30 @@ const Game = (() => {
     const used=new Set(s.used);
     function choose(pool) {
       const choices=[];
+      // 六人局一轮要用掉六个字，过完首个去重窗口就开始为后面的题留字。
+      const reserve=pool.length<=(n===6 ? cards.length-HISTORY : n===5 ? 3*HISTORY : HISTORY);
       for(const card of pool) {
         const free=card.hidden.filter(x=>!blocked.has(x));
-        if(free.length>=n)choices.push({card,free});
+        if(free.length<n)continue;
+        let easy=0, normal=0;
+        for(const x of free) {
+          if(card.easy.includes(x))easy++;
+          else if(!card.hard.includes(x))normal++;
+        }
+        // 至少一个易联想字、n-2 个适中字，除易联想字外还要凑满 n-1 个座位。
+        const slack=Math.min(easy-1,normal-(n-2),free.length-easy-(n-1));
+        if(slack>=0)choices.push({card,free,priority:reserve ? slack+1.5*card.supply : Math.min(slack,2)});
       }
       // 优先发余量少的题。快抽完整副牌时，给剩下的题保留需要的字。
       shuffle(choices);
-      choices.sort((a,b)=>Math.min(a.free.length,n+3)-Math.min(b.free.length,n+3));
+      choices.sort((a,b)=>a.priority-b.priority);
       const demand=new Map();
-      if(pool.length<=HISTORY) {
-        for(const {free} of choices)for(const x of free)demand.set(x,(demand.get(x)||0)+1);
+      if(reserve) {
+        for(const other of pool)for(const x of other.hidden)demand.set(x,(demand.get(x)||0)+1);
       }
       for(const {card,free} of choices) {
         shuffle(free);
-        if(demand.size)free.sort((x,y)=>demand.get(x)-demand.get(y));
+        if(demand.size)free.sort((x,y)=>demand.get(x)-demand.get(y)||frequency.get(x)-frequency.get(y));
         const match=handFor(card,free,n);
         if(match)return match;
       }
