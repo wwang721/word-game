@@ -21,7 +21,8 @@ for(const item of associations) {
   }
 }
 function eligible(x,base) {
-  return !risks.get(x).has(base) && links.get(x).size>=6;
+  return links.get(x).size>=6 && (!risks.get(x).has(base) ||
+    (difficulty[base][0].includes(x) && links.get(x).size>=8));
 }
 for(const [x,b] of ['月明','亮明','壤土','焰火','脑电','伞雨'])assert.ok(!eligible(x,b));
 for(const [x,y] of ['月亮','车灯','山水','河岸'])assert.ok(links.get(x).has(y));
@@ -29,6 +30,17 @@ assert.ok(deck.length >= 200);
 assert.equal(new Set(deck.map(row=>row[0])).size,deck.length);
 assert.equal(Object.keys(difficulty).length,deck.length);
 const removed=new Set(['村办','初叶','中叶','末叶','现时','因子','性子']);
+const groupsSeen=new Set();
+function checkGroup(base,all) {
+  const [easy,hard]=difficulty[base];
+  assert.equal(new Set(all).size,all.length);
+  assert.equal(all.filter(x=>easy.includes(x)).length,2,base+all.join(''));
+  assert.ok(all.filter(x=>hard.includes(x)).length<=1,base+all.join(''));
+  assert.ok(all.filter(x=>risks.get(x).has(base)).length<=1,base+all.join(''));
+  assert.ok(!all.includes('量') || !all.includes('子'));
+  assert.deepEqual(Game.possibleBases(all),[base]);
+}
+assert.ok(difficulty.电[2].split(' ').includes('源站断通'));
 for (const row of deck) {
   const [base,...words] = row.split(' ');
   assert.ok(words.every(word=>!removed.has(word)),row);
@@ -39,12 +51,29 @@ for (const row of deck) {
   assert.equal(new Set(chars).size,words.length,row);
   assert.ok(chars.every(c=>Game.han.test(c)&&c!==base&&risks.has(c)),row);
   assert.ok(chars.filter(x=>eligible(x,base)).length>=12,row);
-  const [easy,hard]=difficulty[base];
+  const [easy,hard,groups]=difficulty[base];
   assert.ok(easy.length>=3,row);
   assert.equal(new Set(easy+hard).size,easy.length+hard.length,row);
   for(const x of easy+hard)assert.ok(chars.includes(x)&&eligible(x,base),base+x);
+  const layouts=groups.split(' ');
+  assert.ok(layouts.length>=3,row);
+  for(const layout of layouts) {
+    const all=[...layout];
+    assert.equal(all.length,4);
+    assert.ok(all.every(x=>chars.includes(x)),layout);
+    checkGroup(base,all);
+    const key=all.slice().sort().join('');
+    assert.ok(!groupsSeen.has(key),layout);
+    groupsSeen.add(key);
+    const [x,y]=all;
+    assert.ok(easy.includes(x)&&easy.includes(y)&&!links.get(x).has(y),layout);
+    assert.ok(all.slice(2).every(z=>!risks.get(z).has(base)),layout);
+  }
 }
 assert.throws(()=>Game.create('0',-1));
+// 固定洗牌顺序，使整副牌和换副的回归测试可重现。受限时推迟题卡的分支单独测试。
+let seed=5511;
+Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2**32);
 for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],...[2,3,4,5,6].map(n=>[n,Game.ENDLESS])]) {
   const endless=rounds===Game.ENDLESS;
   const limit=endless ? 2*deck.length+1 : rounds;
@@ -72,12 +101,10 @@ for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],...[2,3,4,5,6].map(n
       for(const y of hand)assert.ok(!links.get(x).has(y),'conflicting hidden characters: '+x+y);
     }
     const all=s.words.map(w=>w.replace(s.base,''));
-    const [easy,hard]=difficulty[s.base];
-    assert.equal(all.filter(x=>easy.includes(x)).length,1,s.words.join(' '));
-    assert.ok(hand.some(x=>easy.includes(x)),'不要把较易联想的字用作公共字');
-    assert.ok(all.filter(x=>hard.includes(x)).length<=1,s.words.join(' '));
-    assert.ok(all.every(x=>!risks.get(x).has(s.base)),s.words.join(' '));
-    assert.deepEqual(Game.possibleBases(all),[s.base]);
+    const [easy]=difficulty[s.base];
+    checkGroup(s.base,all);
+    assert.equal(hand.filter(x=>easy.includes(x)).length,2,'两个较易联想的字都要发给玩家');
+    assert.ok(all.slice(count).every(x=>!risks.get(x).has(s.base)));
     previousHands.push(hand.join(''));
     assert.deepEqual(s.recent,previousHands.slice(-40));
     if(round===1)assert.throws(()=>play(0,'finish'));
@@ -135,6 +162,17 @@ for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],...[2,3,4,5,6].map(n
   const copy=Game.create('0',rounds,previousHands);
   assert.deepEqual(copy.recent,previousHands.slice(-40));
 }
+// 最后一张「电」的易联想字全在近期记录中。先借一张旧题，待限制解除后再出「电」。
+const blocked=difficulty.电[0];
+const pending=Game.move(Game.create('甲',Game.ENDLESS,blocked.match(/.{1,2}/gu)),-1,'join',{name:'乙'});
+pending.used=deck.map(row=>row[0]).filter(base=>base!=='电');
+const borrowed=Game.move(pending,0,'start',{round:0});
+assert.ok(pending.used.slice(0,-40).includes(borrowed.base));
+assert.equal(borrowed.used.length,deck.length-1);
+for(const i of [0,1])assert.ok(!blocked.includes(Game.view(borrowed,i).mine));
+const resumed=Game.move({...pending,used:borrowed.used,recent:[]},0,'start',{round:0});
+assert.equal(resumed.base,'电');
+assert.equal(resumed.used.length,deck.length);
 // 只有一人猜中对方隐字，双方各得一分。
 let duel=Game.create('甲',1);
 duel=Game.move(duel,-1,'join',{name:'乙'});
