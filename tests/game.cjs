@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const Game = require('../game.js');
 const deck = require('../words.js');
 const associations = require('../associations.js');
+const alternatives = require('../alternatives.js');
 const difficulty = require('../difficulty.js');
 const risks=new Map(), links=new Map();
 for(const item of associations) {
@@ -11,7 +12,7 @@ for(const item of associations) {
   assert.ok(!risks.has(x),'duplicate association: '+x);
   assert.equal(new Set(preferred+other).size,preferred.length+other.length,item);
   risks.set(x,new Set(strong));
-  links.set(x,new Set(Game.possibleBases([x])));
+  links.set(x,new Set(Game.publicBases([x])));
 }
 for(const item of associations) {
   const [x,...ys]=item.replace(':','');
@@ -31,6 +32,23 @@ assert.equal(new Set(deck.map(row=>row[0])).size,deck.length);
 assert.equal(Object.keys(difficulty).length,deck.length);
 const removed=new Set(['村办','初叶','中叶','末叶','现时','因子','性子']);
 const groupsSeen=new Set();
+const extraPairs=new Set();
+for(const word of alternatives) {
+  const [x,y]=word;
+  assert.ok(word.length===2 && x!==y && Game.han.test(x) && Game.han.test(y),word);
+  const key=[x,y].sort().join('');
+  assert.ok(!extraPairs.has(key),word);
+  extraPairs.add(key);
+}
+// 公共字只看出题词表，判断整组答案则要考虑额外搭配，包括反向组词。
+for(const [letters,b1,b2] of [
+  ['地药水青','草','山'],['地药海木','草','山'],['轮票厂客','船','车'],
+  ['猫马色发','黑','白'],['天至立夜','夏','冬'],['毛群奶角','羊','牛']
+]) {
+  const answers=Game.possibleBases([...letters]);
+  assert.ok(answers.includes(b1) && answers.includes(b2),letters);
+  assert.deepEqual(Game.publicBases([...letters]),[b1]);
+}
 function checkGroup(base,all) {
   const [easy,hard]=difficulty[base];
   assert.equal(new Set(all).size,all.length);
@@ -124,8 +142,8 @@ for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],...[2,3,4,5,6].map(n
       assert.equal(v.extra.length,Math.max(0,4-count));
       if(i===0 && count<=3) {
         assert.ok(v.extra.every(c=>!hand.includes(c)));
-        assert.ok(Game.possibleBases(v.extra).includes(s.base));
-        assert.ok(Game.possibleBases(v.extra).length>=(count===2?3:6));
+        assert.ok(Game.publicBases(v.extra).includes(s.base));
+        assert.ok(Game.publicBases(v.extra).length>=(count===2?3:6));
       }
       for (const pair of Object.values(v.clues)) assert.deepEqual(pair,['乙','甲']);
       assert.ok(!v.guesses&&!v.base&&!v.words);
@@ -173,6 +191,14 @@ for(const i of [0,1])assert.ok(!blocked.includes(Game.view(borrowed,i).mine));
 const resumed=Game.move({...pending,used:borrowed.used,recent:[]},0,'start',{round:0});
 assert.equal(resumed.base,'电');
 assert.equal(resumed.used.length,deck.length);
+// 强制换字时，「草」只剩「地、药」能发。与本卡可用的公共字组合后仍可解作「山」，
+// 所以必须先换题。测试同时覆盖上一局隐字记录引起的临时组合。
+const grass=Game.move(Game.create('甲',Game.ENDLESS,['原丛','稻花']),-1,'join',{name:'乙'});
+grass.used=deck.map(row=>row[0]).filter(base=>base!=='草');
+const skipped=Game.move(grass,0,'start',{round:0});
+assert.notEqual(skipped.base,'草');
+assert.ok(grass.used.slice(0,-40).includes(skipped.base));
+assert.deepEqual(Game.possibleBases(skipped.words.map(w=>w.replace(skipped.base,''))),[skipped.base]);
 // 只有一人猜中对方隐字，双方各得一分。
 let duel=Game.create('甲',1);
 duel=Game.move(duel,-1,'join',{name:'乙'});

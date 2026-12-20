@@ -2,6 +2,7 @@
 const Game = (() => {
   const deck = typeof module === 'undefined' ? WordDeck : require('./words.js');
   const associations = typeof module === 'undefined' ? WordAssociations : require('./associations.js');
+  const alternatives = typeof module === 'undefined' ? AlternativeWords : require('./alternatives.js');
   const difficulty = typeof module === 'undefined' ? WordDifficulty : require('./difficulty.js');
   const MAX_PLAYERS = 6;
   const ENDLESS = 0; // 轮数通过 JSON 同步和保存，用 0 表示不限轮数。
@@ -21,10 +22,12 @@ const Game = (() => {
     index.get(x).add(y);
     index.get(y).add(x);
   }
-  for (const [x,y] of [...cards.flatMap(c => c.words), ...examples.split(' ')]) link(partners,x,y);
-  function possibleBases(letters) {
-    return [...(partners.get(letters[0]) || [])].filter(b=>letters.every(x=>partners.get(x)?.has(b)));
+  const extraExamples='投手 投中 选中 传球 传记 手记 引出 引水';
+  for (const [x,y] of [...cards.flatMap(c => c.words), ...examples.split(' '), ...extraExamples.split(' ')]) link(partners,x,y);
+  function shared(index,letters) {
+    return [...(index.get(letters[0]) || [])].filter(b=>letters.every(x=>index.get(x)?.has(b)));
   }
+  const publicBases=letters=>shared(partners,letters);
   const links = new Map([...partners].map(([x,set])=>[x,new Set(set)]));
   const risks = new Map();
   for(const item of associations) {
@@ -38,6 +41,12 @@ const Game = (() => {
   const excludedWords = '低云 雪线 土方 土建 石英 石门 叶芽 初叶 末叶 中叶 思春 字根 影业 米店 动用 江汉 临江 近岸 国有 热力 冬月 镇江 村委 村办 乡野 船东 美色 绿意 肉身 食油 性子 子宫 因子 量子 分子 蛋品 竹制 竹器 竹材 松石 情怀 低于 远东 近景 角球 现时'.split(' ');
   for(const [x,y] of excludedWords)link(links,x,y);
 
+  // 玩家想到的答案可能在题库外。整组查重也纳入联想、退役词和补充搭配，
+  // 但不让这些词抬高公共字的候选数，或改变隐字之间的冲突判断。
+  const solutions=new Map([...links].map(([x,set])=>[x,new Set(set)]));
+  for(const [x,y] of alternatives)link(solutions,x,y);
+  const possibleBases=letters=>shared(solutions,letters);
+
   function compatible(xs) {
     return xs.every((x,i)=>xs.slice(i+1).every(y=>!links.get(x).has(y)));
   }
@@ -47,14 +56,16 @@ const Game = (() => {
       excludedWords.some(([x,y])=>xs.includes(x)&&xs.includes(y)) ||
       pair.every(x=>risks.get(x).has(card.base)) ||
       rest.some(x=>risks.get(x).has(card.base)))return;
+    // 另一答案已经能配上两个关键字和一个配字时，优先选区分度更高的题。
+    const close=possibleBases(pair).filter(b=>b!==card.base && rest.some(x=>solutions.get(x).has(b))).length;
     const add=(n,hidden,extra)=>{
       if(hidden.every(x=>card.hidden.includes(x)) && compatible(hidden)) {
         // 在有公共字的局里，优先让玩家仅凭自己看到的字仍有多种选择。
-        const ambiguous=extra.length ? hidden.filter(x=>possibleBases([x,...extra]).length>1).length : 0;
-        card.plans[n].push({hidden,extra,ambiguous});
+        const ambiguous=extra.length ? hidden.filter(x=>publicBases([x,...extra]).length>1).length : 0;
+        card.plans[n].push({hidden,extra,ambiguous,close});
       }
     };
-    if(possibleBases(rest).length>=3)add(2,pair,rest);
+    if(publicBases(rest).length>=3)add(2,pair,rest);
     for(const x of rest) {
       if(partners.get(x).size>=6)add(3,xs.filter(y=>y!==x),[x]);
     }
@@ -113,7 +124,7 @@ const Game = (() => {
   }
   function handFor(card,free,n,adapt=false) {
     const plans=shuffle(card.plans[Math.min(n,4)].slice());
-    if(n<4)plans.sort((a,b)=>b.ambiguous-a.ambiguous);
+    plans.sort((a,b)=>b.ambiguous-a.ambiguous || a.close-b.close);
     if(!adapt) {
       for(const {hidden,extra} of plans) {
         if(!hidden.every(x=>free.includes(x)))continue;
@@ -303,6 +314,6 @@ const Game = (() => {
     }
     return out;
   }
-  return {create, move, view, han, MAX_PLAYERS, ENDLESS, roundOptions, isFinal, possibleBases};
+  return {create, move, view, han, MAX_PLAYERS, ENDLESS, roundOptions, isFinal, publicBases, possibleBases};
 })();
 if (typeof module !== 'undefined') module.exports = Game;
