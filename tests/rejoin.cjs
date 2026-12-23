@@ -67,6 +67,8 @@ async function until(predicate) {
   assert.ok(!stale.v);
   host.c.act('clue',{pair:['甲_','_乙'],round:1});
   await until(()=>back.v.phase==='guess');
+  assert.deepEqual(host.v.clues[1],['甲','乙']);
+  assert.deepEqual(back.v.clues[0],['甲','乙']);
   host.c.act('guess',{a:{1:first,base:''},round:1});
   back.c.act('guess',{a:{0:'',base:''},round:1});
   await until(()=>back.v.phase==='result');

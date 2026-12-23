@@ -50,8 +50,10 @@ for(const [letters,b1,b2] of [
   assert.deepEqual(Game.publicBases([...letters]),[b1]);
 }
 function checkGroup(base,all) {
-  const [easy,hard]=difficulty[base];
+  const [easy,hard,,cues,other]=difficulty[base];
   assert.equal(new Set(all).size,all.length);
+  assert.ok(all.filter(x=>cues.includes(x)).length>=2,'缺少能引出底字的搭配 '+base+all.join(''));
+  assert.ok(all.filter(x=>(cues+other).includes(x)).length>=4,'日常词不足四个 '+base+all.join(''));
   assert.equal(all.filter(x=>easy.includes(x)).length,2,base+all.join(''));
   assert.ok(all.filter(x=>hard.includes(x)).length<=1,base+all.join(''));
   assert.ok(all.filter(x=>risks.get(x).has(base)).length<=1,base+all.join(''));
@@ -59,6 +61,8 @@ function checkGroup(base,all) {
   assert.deepEqual(Game.possibleBases(all),[base]);
 }
 assert.ok(difficulty.电[2].split(' ').includes('源站断通'));
+assert.ok(difficulty.时[2].split(' ').includes('光钟小同'));
+assert.ok(!difficulty.时[2].split(' ').includes('准空定长'));
 for (const row of deck) {
   const [base,...words] = row.split(' ');
   assert.ok(words.every(word=>!removed.has(word)),row);
@@ -69,12 +73,16 @@ for (const row of deck) {
   assert.equal(new Set(chars).size,words.length,row);
   assert.ok(chars.every(c=>Game.han.test(c)&&c!==base&&risks.has(c)),row);
   assert.ok(chars.filter(x=>eligible(x,base)).length>=12,row);
-  const [easy,hard,groups]=difficulty[base];
+  const [easy,hard,groups,cues,other]=difficulty[base];
   assert.ok(easy.length>=3,row);
+  assert.ok(cues.length>=2,row);
+  assert.equal(new Set(cues+other+hard).size,cues.length+other.length+hard.length,row);
+  assert.ok([...(cues+other)].every(x=>chars.includes(x)&&eligible(x,base)),row);
   assert.equal(new Set(easy+hard).size,easy.length+hard.length,row);
   for(const x of easy+hard)assert.ok(chars.includes(x)&&eligible(x,base),base+x);
   const layouts=groups.split(' ');
   assert.ok(layouts.length>=3,row);
+  let pairs=0;
   for(const layout of layouts) {
     const all=[...layout];
     assert.equal(all.length,4);
@@ -86,7 +94,9 @@ for (const row of deck) {
     const [x,y]=all;
     assert.ok(easy.includes(x)&&easy.includes(y)&&!links.get(x).has(y),layout);
     assert.ok(all.slice(2).every(z=>!risks.get(z).has(base)),layout);
+    if(Game.publicBases(all.slice(2)).length>=3)pairs++;
   }
+  assert.ok(pairs>=2,'双人局题组不足 '+base);
 }
 assert.throws(()=>Game.create('0',-1));
 // 固定洗牌顺序，使整副牌和换副的回归测试可重现。受限时推迟题卡的分支单独测试。
@@ -145,7 +155,7 @@ for (const [count,rounds] of [[2,5],[3,5],[4,5],[5,5],[6,5],...[2,3,4,5,6].map(n
         assert.ok(Game.publicBases(v.extra).includes(s.base));
         assert.ok(Game.publicBases(v.extra).length>=(count===2?3:6));
       }
-      for (const pair of Object.values(v.clues)) assert.deepEqual(pair,['乙','甲']);
+      for (const pair of Object.values(v.clues)) assert.deepEqual(pair,['甲','乙']);
       assert.ok(!v.guesses&&!v.base&&!v.words);
       const a={base:s.base};
       for(let j=0;j<count;j++) if(i!==j)a[j]=Game.view(s,j).mine;
@@ -203,6 +213,15 @@ assert.deepEqual(Game.possibleBases(skipped.words.map(w=>w.replace(skipped.base,
 let duel=Game.create('甲',1);
 duel=Game.move(duel,-1,'join',{name:'乙'});
 duel=Game.move(duel,0,'start',{round:0});
+// 调换两行的顺序也要原样展示，不暴露提示字在词内的位置。
+const ordered={...duel,base:'力',words:['动力','体力','风力','电力']};
+for(const [pair,shown] of [[['运_','_物'],['运','物']],[['_物','运_'],['物','运']]]) {
+  let s=Game.move(ordered,0,'clue',{pair,round:1});
+  s=Game.move(s,1,'clue',{pair:['身_','_育'],round:1});
+  assert.deepEqual(Game.view(s,1).clues[0],shown);
+  assert.deepEqual(Game.view(s,0).clues[0],shown);
+  assert.deepEqual(Game.view(s,0).myWords,pair.map(w=>w.replace('_','动')));
+}
 // 玩家仍可自由组词。碰巧写到底字或别人的隐字时不得以报错泄露答案。
 const other=Game.view(duel,1).mine;
 assert.doesNotThrow(()=>Game.move(duel,0,'clue',{round:1,pair:[duel.base+'_','_'+other]}));

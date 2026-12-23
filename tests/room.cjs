@@ -47,7 +47,7 @@ async function until(fn) {
   await until(()=>b.v.phase==='guess'&&a.v.phase==='guess');
   for (const p of [a,b]) {
     assert.deepEqual(p.v.myWords,['甲'+p.v.mine,p.v.mine+'乙']);
-    assert.deepEqual(p.v.clues[1-p.v.me],['乙','甲']);
+    assert.deepEqual(p.v.clues[1-p.v.me],['甲','乙']);
   }
   a.c.stop(); a.v=null;
   await open(a,{saved:a.save});

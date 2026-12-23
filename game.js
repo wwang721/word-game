@@ -22,7 +22,7 @@ const Game = (() => {
     index.get(x).add(y);
     index.get(y).add(x);
   }
-  const extraExamples='投手 投中 选中 传球 传记 手记 引出 引水';
+  const extraExamples='投手 投中 选中 传球 传记 手记 引出 引水 喝汤 喝酒 汤水 酒水 用水 饮水 用料 饮料 选用 选材 取用 取材';
   for (const [x,y] of [...cards.flatMap(c => c.words), ...examples.split(' '), ...extraExamples.split(' ')]) link(partners,x,y);
   function shared(index,letters) {
     return [...(index.get(letters[0]) || [])].filter(b=>letters.every(x=>index.get(x)?.has(b)));
@@ -50,19 +50,29 @@ const Game = (() => {
   function compatible(xs) {
     return xs.every((x,i)=>xs.slice(i+1).every(y=>!links.get(x).has(y)));
   }
+  // 预选题与临时换字都要保留四个日常词，其中至少两个能帮助联想底字。
+  function clearGroup(card,xs) {
+    let familiar=0, cues=0;
+    for(const x of xs) {
+      if(card.cues.includes(x))cues++;
+      if(card.familiar.includes(x))familiar++;
+    }
+    return cues>=2 && familiar>=4;
+  }
   function registerGroup(card,group) {
     const xs=[...group], pair=xs.slice(0,2), rest=xs.slice(2);
-    if(!compatible(pair) || possibleBases(xs).length!==1 ||
+    if(!clearGroup(card,xs) || !compatible(pair) || possibleBases(xs).length!==1 ||
       excludedWords.some(([x,y])=>xs.includes(x)&&xs.includes(y)) ||
       pair.every(x=>risks.get(x).has(card.base)) ||
       rest.some(x=>risks.get(x).has(card.base)))return;
     // 另一答案已经能配上两个关键字和一个配字时，优先选区分度更高的题。
     const close=possibleBases(pair).filter(b=>b!==card.base && rest.some(x=>solutions.get(x).has(b))).length;
+    const risk=pair.some(x=>risks.get(x).has(card.base));
     const add=(n,hidden,extra)=>{
       if(hidden.every(x=>card.hidden.includes(x)) && compatible(hidden)) {
         // 在有公共字的局里，优先让玩家仅凭自己看到的字仍有多种选择。
         const ambiguous=extra.length ? hidden.filter(x=>publicBases([x,...extra]).length>1).length : 0;
-        card.plans[n].push({hidden,extra,ambiguous,close});
+        card.plans[n].push({hidden,extra,ambiguous,close,risk});
       }
     };
     if(publicBases(rest).length>=3)add(2,pair,rest);
@@ -72,9 +82,11 @@ const Game = (() => {
     add(4,xs,[]);
   }
   for(const card of cards) {
-    const [easy,hard,groups]=difficulty[card.base];
+    const [easy,hard,groups,cues,other]=difficulty[card.base];
     card.easy=easy;
     card.hard=hard;
+    card.cues=cues;
+    card.familiar=cues+other;
     card.plans={2:[],3:[],4:[]};
     // 手选题可以带一个原先避开的联想字，只给玩家，且要有足够的其他组词。
     card.hidden=card.chars.filter(x=>links.get(x).size>=6 &&
@@ -108,7 +120,7 @@ const Game = (() => {
       if(hand.length===n) {
         const all=[...hand,...extra];
         if(extra.length && excludedWords.some(([x,y])=>all.includes(x)&&all.includes(y)))return;
-        if(possibleBases(all).length!==1)return;
+        if(!clearGroup(card,all) || possibleBases(all).length!==1)return;
         return {card,hidden:hand.slice(),extra};
       }
       for(let i=start;i<=rest.length-(n-hand.length);i++) {
@@ -122,9 +134,13 @@ const Game = (() => {
     }
     return search(0,[...initial,...extra].some(x=>card.hard.includes(x)));
   }
-  function handFor(card,free,n,adapt=false) {
+  function handFor(card,free,n,adapt=false,demand) {
     const plans=shuffle(card.plans[Math.min(n,4)].slice());
-    plans.sort((a,b)=>b.ambiguous-a.ambiguous || a.close-b.close);
+    if(demand?.size) {
+      // 容易被直接写成线索的字，按占用两个高需求字的代价处理。
+      const cost=p=>p.hidden.reduce((sum,x)=>sum+demand.get(x),p.risk?8:0);
+      plans.sort((a,b)=>cost(a)-cost(b));
+    }else plans.sort((a,b)=>a.risk-b.risk || a.close-b.close || b.ambiguous-a.ambiguous);
     if(!adapt) {
       for(const {hidden,extra} of plans) {
         if(!hidden.every(x=>free.includes(x)))continue;
@@ -152,13 +168,13 @@ const Game = (() => {
       }
     }
   }
-  // 一个字若有 k 张题卡能用，就给每张卡计 1/k。分别计算两种字的余量，
-  // 避免配字多、关键字少的题一直排到最后。
+  // 一个字若有 k 张题卡能用，就给每张卡计 1/k。分别估算提示底字、分给玩家和补足题组的字有多少可选。
   const frequency=new Map();
   for(const card of cards)for(const x of card.hidden)frequency.set(x, (frequency.get(x)||0)+1);
   for(const card of cards) {
-    card.anchorSupply=card.supportSupply=0;
+    card.cueSupply=card.anchorSupply=card.supportSupply=0;
     for(const x of card.hidden) {
+      if(card.cues.includes(x))card.cueSupply+=1/frequency.get(x);
       if(card.easy.includes(x))card.anchorSupply+=1/frequency.get(x);
       else card.supportSupply+=1/frequency.get(x);
     }
@@ -172,20 +188,21 @@ const Game = (() => {
     const used=new Set(s.used);
     function choose(pool) {
       const choices=[];
-      // 六人局一轮要用掉六个字，过完首个去重窗口就开始为后面的题留字。
-      const reserve=pool.length<=(n===6 ? cards.length-HISTORY : 3*HISTORY);
+      // 玩过首个去重窗口后，为剩余题卡保留较难替代的字。
+      const reserve=pool.length<=cards.length-HISTORY;
       for(const card of pool) {
         const free=card.hidden.filter(x=>!blocked.has(x));
         if(free.length<n)continue;
-        let easy=0, normal=0;
+        let easy=0, normal=0, cues=0;
         for(const x of free) {
+          if(card.cues.includes(x))cues++;
           if(card.easy.includes(x))easy++;
           else if(!card.hard.includes(x))normal++;
         }
-        // 两字较容易联想，其余隐字最多有一个偏难。
-        const slack=Math.min(easy-2,normal-(n-3),free.length-easy-(n-2));
+        // 公共字也能帮助联想，但两个关键隐字都要发给玩家。
+        const slack=Math.min(cues+Math.max(0,4-n)-2,easy-2,normal-(n-3),free.length-easy-(n-2));
         if(slack<0)continue;
-        const supply=Math.min(card.anchorSupply/2,card.supportSupply/Math.max(1,n-2));
+        const supply=Math.min(card.cueSupply/2,card.anchorSupply/2,card.supportSupply/Math.max(1,n-2));
         choices.push({card,free,priority:reserve ? slack+6*supply : Math.min(slack,1)});
       }
       // 优先发余量少的题。快抽完整副牌时，给剩下的题保留需要的字。
@@ -193,7 +210,10 @@ const Game = (() => {
       choices.sort((a,b)=>a.priority-b.priority);
       const demand=new Map();
       if(reserve) {
-        for(const other of pool)for(const x of other.hidden)demand.set(x,(demand.get(x)||0)+1);
+        // 若一个字能帮助联想到其他题的底字，先尝试用普通配字代替它。
+        for(const other of pool)for(const x of other.hidden) {
+          demand.set(x,(demand.get(x)||0)+(other.cues.includes(x)?4:1));
+        }
       }
       // 余题充足时先尝试所有完整题组。快抽完时分批尝试，避免把受限题全留到最后。
       const batch=pool.length<=2*HISTORY ? 3 : choices.length;
@@ -205,7 +225,7 @@ const Game = (() => {
         }
         for(const adapt of [false,true]) {
           for(const {card,free} of subset) {
-            const match=handFor(card,free,n,adapt);
+            const match=handFor(card,free,n,adapt,demand);
             if(match)return match;
           }
         }
@@ -303,9 +323,9 @@ const Game = (() => {
     if (phase === 'guess') {
       // 完整组词只随本人视图发送，保留提交时的字序。
       out.myWords = s.clues[me].map(word => word.replace('_', out.mine));
-      // 猜字时去掉词内位置，再按字排序，避免填写顺序暗示前后。
+      // 只去掉词内位置，按第一行、第二行的顺序展示提示字。
       out.clues = Object.fromEntries(Object.entries(s.clues).map(([id, pair]) =>
-        [id, pair.map(word => word.replace('_', '')).sort()]));
+        [id, pair.map(word => word.replace('_', ''))]));
       out.extra = s.words.slice(players.length).map(w => w.replace(s.base, ''));
     }
     if (phase === 'result') {
